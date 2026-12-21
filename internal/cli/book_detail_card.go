@@ -104,6 +104,7 @@ func (d bookDetailState) book(ref string, fallback zlib.Book) zlib.Book {
 		{&fallback.Year, book.Year}, {&fallback.Edition, book.Edition},
 		{&fallback.Pages, book.Pages}, {&fallback.Language, book.Language},
 		{&fallback.Publisher, book.Publisher}, {&fallback.Categories, book.Categories},
+		{&fallback.ContentType, book.ContentType}, {&fallback.DOI, book.DOI},
 		{&fallback.ISBN, book.ISBN}, {&fallback.ISBN10, book.ISBN10},
 		{&fallback.ISBN13, book.ISBN13},
 	} {

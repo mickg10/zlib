@@ -200,7 +200,10 @@ export function Discover({ s, profile }: { s: Settings; profile?: Profile }) {
               autoComplete="off"
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              placeholder={t("Title, author, or ISBN…", "书名、作者或 ISBN…")}
+              placeholder={t(
+                "Title, author, ISBN, or DOI…",
+                "标题、作者、ISBN 或 DOI…",
+              )}
               aria-label={t("Search books", "搜索图书")}
             />
             <Button type="submit">{t("Search", "搜索")}</Button>

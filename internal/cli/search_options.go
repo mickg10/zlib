@@ -8,6 +8,7 @@ import (
 )
 
 type searchFilterValues struct {
+	Articles   bool
 	Extensions []string
 	Languages  []string
 	FromYear   int
@@ -34,7 +35,7 @@ func searchOptions(values searchFilterValues) (*zlib.SearchOptions, error) {
 			return nil, fmt.Errorf("invalid search order %q", values.Order)
 		}
 	}
-	opts := &zlib.SearchOptions{FromYear: from, ToYear: to, Exact: values.Exact, Order: order}
+	opts := &zlib.SearchOptions{Articles: values.Articles, FromYear: from, ToYear: to, Exact: values.Exact, Order: order}
 	seen := make(map[zlib.Extension]bool)
 	for _, raw := range values.Extensions {
 		ext := zlib.Extension(strings.ToUpper(strings.TrimPrefix(strings.TrimSpace(raw), ".")))
@@ -49,7 +50,7 @@ func searchOptions(values searchFilterValues) (*zlib.SearchOptions, error) {
 			opts.Languages = append(opts.Languages, zlib.Language(language))
 		}
 	}
-	if len(opts.Extensions) == 0 && len(opts.Languages) == 0 && from == 0 && to == 0 && !values.Exact && order == "" {
+	if len(opts.Extensions) == 0 && len(opts.Languages) == 0 && from == 0 && to == 0 && !values.Exact && !values.Articles && order == "" {
 		return nil, nil
 	}
 	return opts, nil

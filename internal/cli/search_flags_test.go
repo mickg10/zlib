@@ -15,9 +15,10 @@ func TestSearchFlagsMapToEAPIOptions(t *testing.T) {
 	cmd.Flags().StringArray("language", nil, "")
 	cmd.Flags().Int("from-year", 0, "")
 	cmd.Flags().Int("to-year", 0, "")
+	cmd.Flags().Bool("articles", false, "")
 	cmd.Flags().Bool("exact", false, "")
 	cmd.Flags().String("order", "", "")
-	for flag, value := range map[string]string{"ext": "epub", "format": "PDF", "language": "Chinese", "from-year": "2001", "to-year": "2020", "exact": "true", "order": "bestmatch"} {
+	for flag, value := range map[string]string{"articles": "true", "ext": "epub", "format": "PDF", "language": "Chinese", "from-year": "2001", "to-year": "2020", "exact": "true", "order": "bestmatch"} {
 		if err := cmd.Flags().Set(flag, value); err != nil {
 			t.Fatal(err)
 		}
@@ -26,7 +27,7 @@ func TestSearchFlagsMapToEAPIOptions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if opts.FromYear != 2001 || opts.ToYear != 2020 || !opts.Exact || opts.Order != zlib.OrderBestMatch ||
+	if !opts.Articles || opts.FromYear != 2001 || opts.ToYear != 2020 || !opts.Exact || opts.Order != zlib.OrderBestMatch ||
 		!slices.Equal(opts.Languages, []zlib.Language{zlib.LangChinese}) ||
 		!slices.Equal(opts.Extensions, []zlib.Extension{zlib.ExtEPUB, zlib.ExtPDF}) {
 		t.Fatalf("options = %+v", opts)

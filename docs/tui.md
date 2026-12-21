@@ -53,8 +53,13 @@ hints stay in place. Errors that need a response stay on their form or result
 page.
 
 Direct commands such as `zlib search` and `zlib history --json` still work.
-The Search form shows query, year range, languages, formats, exact match, and sort
-order together. With at least 20 rows the query sits in a rounded box, like a
+In `zlib tui` (also `zlib tuui`), open `/search` and paste a DOI to find an
+article. For keywords, Tab to **Catalog** and press Space to switch between
+Books and Articles. Press Ctrl+S to search. Select a result and press Enter
+to confirm the download.
+
+The Search form shows query, year range, languages, formats, exact match, sort
+order and catalog together. With at least 20 rows the query sits in a rounded box, like a
 chat composer, with an accent border while focused; shorter terminals use a
 plain prompt line. The form is at most 100 columns wide. A Crush-style
 `Filters ─── N active` section header precedes the filter rows, whose labels

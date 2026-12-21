@@ -22,9 +22,10 @@ import (
 )
 
 var tuiCmd = &cobra.Command{
-	Use:   "tui",
-	Short: "Open the terminal UI",
-	Args:  cobra.NoArgs,
+	Use:     "tui",
+	Aliases: []string{"tuui"},
+	Short:   "Open the terminal UI",
+	Args:    cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		if !isInteractive() {
 			return fmt.Errorf("zlib tui requires an interactive terminal")

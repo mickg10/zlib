@@ -246,7 +246,10 @@ export function CommandPalette({
               `Format: ${format.toUpperCase()}`,
               `格式：${format.toUpperCase()}`,
             )
-          : t("Search title, author, or ISBN", "按书名、作者或 ISBN 搜索"),
+          : t(
+              "Search title, author, ISBN, or DOI",
+              "按标题、作者、ISBN 或 DOI 搜索",
+            ),
         hint: "Enter",
         icon: Search,
         run: () => goSearch(q, format),
@@ -355,8 +358,8 @@ export function CommandPalette({
                 !connected
                   ? t("Find a command…", "查找命令…")
                   : t(
-                      "Search title, author, ISBN, or type / for commands…",
-                      "搜索书名、作者、ISBN，或输入 / 查看命令…",
+                      "Search title, author, ISBN, DOI, or type / for commands…",
+                      "搜索标题、作者、ISBN、DOI，或输入 / 查看命令…",
                     )
               }
               aria-label={t("Search or command input", "搜索或命令输入")}

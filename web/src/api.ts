@@ -16,6 +16,8 @@ export type Book = {
   description?: string;
   categories?: string;
   edition?: string;
+  content_type?: string;
+  doi?: string;
   isbn?: string;
   isbn_13?: string;
   isbn_10?: string;

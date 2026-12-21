@@ -16,8 +16,8 @@ const defaultSearchPageSize = 50
 
 var searchCmd = &cobra.Command{
 	Use:   "search [query]",
-	Short: "Search books with filters",
-	Long:  "Search books by keyword. Without a query, open the search form.",
+	Short: "Search books and articles with filters",
+	Long:  "Search books by keyword or articles by DOI. Use --articles for article keywords. Without a query, open the search form.",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		jsonOut, _ := cmd.Flags().GetBool("json")
 
@@ -220,9 +220,11 @@ func searchOptsFromFlags(cmd *cobra.Command) (*zlib.SearchOptions, error) {
 	from, _ := cmd.Flags().GetInt("from-year")
 	to, _ := cmd.Flags().GetInt("to-year")
 	langs, _ := cmd.Flags().GetStringArray("language")
+	articles, _ := cmd.Flags().GetBool("articles")
 	exact, _ := cmd.Flags().GetBool("exact")
 	orderRaw, _ := cmd.Flags().GetString("order")
 	return searchOptions(searchFilterValues{
+		Articles:   articles,
 		Extensions: exts,
 		Languages:  langs,
 		FromYear:   from,
@@ -233,6 +235,7 @@ func searchOptsFromFlags(cmd *cobra.Command) (*zlib.SearchOptions, error) {
 }
 
 func init() {
+	searchCmd.Flags().Bool("articles", false, "Search articles by keyword (automatic for a DOI)")
 	searchCmd.Flags().IntP("page", "p", 1, "Page number")
 	searchCmd.Flags().IntP("count", "n", defaultSearchPageSize, "Results per page")
 	addDestDirFlag(searchCmd)

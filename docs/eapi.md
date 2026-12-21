@@ -40,6 +40,7 @@ would the account password.
 | --- | --- | --- |
 | Login | Supported | `POST /eapi/user/login`; Cookie file import |
 | Plain and interactive search | Supported | `POST /eapi/book/search` |
+| Article search | Supported | `POST /eapi/book/search` with `content_type=article` |
 | Recommended books | Supported | `GET /eapi/user/book/recommended` |
 | Most popular books | Supported | `GET /eapi/book/most-popular` |
 | Domain diagnostics | Supported | `GET /eapi/info/domains` |
@@ -49,6 +50,11 @@ would the account password.
 | Book details | Supported | `GET /eapi/book/{id}/{hash}` |
 | Download link | Supported | `GET /eapi/book/{id}/{hash}/file` |
 | Kindle delivery after download | Supported | Local SMTP after the EAPI download |
+
+Article search uses the same `message`, filters and pagination as book search.
+The response keeps the `books` array. Records with `content_type=article` use
+`identifier` for the DOI. The usual book detail and file endpoints accept
+their ID and hash.
 
 Full-text search on the website has no confirmed EAPI equivalent;
 `FullTextSearch` returns an explicit unsupported error.

@@ -411,7 +411,7 @@ func (m searchSelectModel) View() tea.View {
 	}
 	if m.confirmDownload {
 		book := m.books[m.cursor]
-		v.Content = confirmationDialog(v.Content, m.width, m.height, "Download book?", book.Name, bookCommandID(book), "", "Download", m.downloadFocused, false)
+		v.Content = confirmationDialog(v.Content, m.width, m.height, "Download "+strings.ToLower(recordLabel(book))+"?", book.Name, bookCommandID(book), "", "Download", m.downloadFocused, false)
 		v.AltScreen = true
 	}
 	return fullScreenView(m.width, m.height, v.Content)
@@ -439,11 +439,11 @@ func (m searchSelectModel) listView() tea.View {
 				searchKey = "Ctrl+F"
 				exitLabel = "back"
 			}
-			body := wrapIndented("No books found for this search.", m.width, "  ", lipgloss.NewStyle().Foreground(currentTheme.Title))
-			hint := "Try another title, author, or ISBN."
+			body := wrapIndented("No results found for this search.", m.width, "  ", lipgloss.NewStyle().Foreground(currentTheme.Title))
+			hint := "Try another title, author, ISBN, or DOI."
 			if len(chips) > 0 {
 				body = append(body, wrapIndented("Filters: "+strings.Join(chips, " · "), m.width, "  ", muted)...)
-				hint = "Try another title, author, or ISBN, or loosen the filters."
+				hint = "Try another title, author, ISBN, or DOI, or loosen the filters."
 			}
 			body = append(body, "")
 			body = append(body, wrapIndented(hint, m.width, "  ", muted)...)

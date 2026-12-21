@@ -18,6 +18,8 @@ func (b Book) MarshalJSON() ([]byte, error) {
 type Book struct {
 	ID          string   `json:"id"`
 	Hash        string   `json:"hash,omitempty"`
+	ContentType string   `json:"content_type,omitempty"`
+	DOI         string   `json:"doi,omitempty"`
 	ISBN        string   `json:"isbn,omitempty"`
 	ISBN10      string   `json:"isbn_10,omitempty"`
 	ISBN13      string   `json:"isbn_13,omitempty"`
@@ -71,6 +73,8 @@ type DownloadHistoryItem struct {
 	// ID and Hash identify the downloaded book in EAPI responses.
 	ID          string   `json:"id,omitempty"`
 	Hash        string   `json:"hash,omitempty"`
+	ContentType string   `json:"content_type,omitempty"`
+	DOI         string   `json:"doi,omitempty"`
 	Name        string   `json:"name"`
 	Authors     []string `json:"authors,omitempty"`
 	Cover       string   `json:"cover,omitempty"`
@@ -109,6 +113,7 @@ type BooklistResult struct {
 }
 
 type SearchOptions struct {
+	Articles   bool
 	Exact      bool
 	FromYear   int
 	ToYear     int

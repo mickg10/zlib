@@ -40,7 +40,7 @@ var searchFormats = []zlib.Extension{
 	zlib.ExtFB2, zlib.ExtDJVU, zlib.ExtDJV, zlib.ExtRTF, zlib.ExtTXT, zlib.ExtLIT,
 }
 
-const searchFilterFields = 8
+const searchFilterFields = 9
 
 // searchFilterForm shows every filter in a compact form. Long choice lists open
 // a picker while keeping the other field values in the model.
@@ -51,7 +51,7 @@ type searchFilterForm struct {
 	query, yearFrom, yearTo              string
 	languages                            []zlib.Language
 	extensions                           []zlib.Extension
-	exact                                bool
+	exact, articles                      bool
 	order                                zlib.OrderOption
 	message                              string
 	messageField                         int // field the validation message belongs to
@@ -62,12 +62,10 @@ type searchFilterForm struct {
 func newSearchFilterForm(query string, opts *zlib.SearchOptions) searchFilterForm {
 	m := searchFilterForm{width: 80, height: 24, picker: -1, query: query}
 	m.input = textinput.New()
-	m.input.Prompt = "> "
-	m.input.Placeholder = "Title, author, or ISBN"
 	m.input.KeyMap.Paste.SetKeys("ctrl+v", "ctrl+shift+v", "shift+insert")
 	m.input.SetWidth(70)
 	if opts != nil {
-		m.exact, m.order = opts.Exact, opts.Order
+		m.exact, m.order, m.articles = opts.Exact, opts.Order, opts.Articles
 		m.languages = slices.Clone(opts.Languages)
 		m.extensions = slices.Clone(opts.Extensions)
 		if opts.FromYear > 0 {
@@ -90,7 +88,7 @@ func (m *searchFilterForm) startEdit() tea.Cmd {
 	m.input.Placeholder = "Any year"
 	if m.cursor == 0 {
 		m.input.Prompt = "> "
-		m.input.Placeholder = "Title, author, or ISBN"
+		m.input.Placeholder = "Title, author, ISBN, or DOI"
 	}
 	m.input.SetWidth(m.inputWidth())
 	m.input.SetValue([]string{m.query, m.yearFrom, m.yearTo}[m.cursor])
@@ -197,6 +195,11 @@ func (m searchFilterForm) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				return m, m.startEdit()
 			}
 			return m, nil
+		case "space":
+			if m.editing || (m.cursor != 5 && m.cursor != 7) {
+				break
+			}
+			fallthrough
 		case "enter":
 			if m.editing {
 				m.finishEdit()
@@ -214,14 +217,13 @@ func (m searchFilterForm) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			case 5:
 				m.exact = !m.exact
 			case 7:
+				if zlib.ArticleDOI(m.query) == "" {
+					m.articles = !m.articles
+				}
+			case 8:
 				return m, m.submit()
 			}
 			return m, nil
-		case "space":
-			if !m.editing && m.cursor == 5 {
-				m.exact = !m.exact
-				return m, nil
-			}
 		case "up", "down":
 			if !m.editing {
 				if k.String() == "up" {
@@ -243,7 +245,7 @@ func (m searchFilterForm) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 func (m *searchFilterForm) submit() tea.Cmd {
 	if strings.TrimSpace(m.query) == "" {
-		return m.reject(0, "Enter a title, author, or ISBN")
+		return m.reject(0, "Enter a title, author, ISBN, or DOI")
 	}
 	from, err := parseSearchYear(m.yearFrom)
 	if err != nil {
@@ -282,7 +284,7 @@ func parseSearchYear(value string) (int, error) {
 func (m searchFilterForm) searchOptions() *zlib.SearchOptions {
 	from, _ := parseSearchYear(m.yearFrom)
 	to, _ := parseSearchYear(m.yearTo)
-	return &zlib.SearchOptions{FromYear: from, ToYear: to, Languages: slices.Clone(m.languages), Extensions: slices.Clone(m.extensions), Exact: m.exact, Order: m.order}
+	return &zlib.SearchOptions{Articles: m.articles, FromYear: from, ToYear: to, Languages: slices.Clone(m.languages), Extensions: slices.Clone(m.extensions), Exact: m.exact, Order: m.order}
 }
 
 func (m searchFilterForm) View() tea.View {
@@ -317,7 +319,7 @@ func (m searchFilterForm) View() tea.View {
 	}
 	prompt := value.Render("> " + m.query)
 	if m.query == "" {
-		prompt = muted.Render("> Title, author, or ISBN")
+		prompt = muted.Render("> Title, author, ISBN, or DOI")
 	}
 	if m.cursor == 0 && m.editing {
 		prompt = m.input.View()
@@ -377,8 +379,20 @@ func (m searchFilterForm) View() tea.View {
 	}
 	row(5, "Exact match", exact, !m.exact)
 	row(6, "Sort by", sortLabel(m.order), m.order == "")
+	catalog := "Books"
+	if m.articles {
+		catalog = "Articles"
+	}
+	query := m.query
+	if m.cursor == 0 && m.editing {
+		query = m.input.Value()
+	}
+	if zlib.ArticleDOI(query) != "" {
+		catalog = "Articles (DOI)"
+	}
+	row(7, "Catalog", catalog, catalog == "Books")
 	body = append(body, "")
-	add(7, renderActionButton("Search", m.cursor == 7, false))
+	add(8, renderActionButton("Search", m.cursor == 8, false))
 
 	visible := max(1, m.height-6)
 	if len(body) > visible {
@@ -386,7 +400,7 @@ func (m searchFilterForm) View() tea.View {
 		start := min(max(0, focusEnd-visible+1), focusStart, len(body)-visible)
 		body = body[start : start+visible]
 	}
-	return screenView(m.width, m.height, "Search books", "Set filters, then search", strings.Join(body, "\n"),
+	return screenView(m.width, m.height, "Search books and articles", "Set filters, then search", strings.Join(body, "\n"),
 		ansi.Truncate(searchFieldHelp[m.cursor], max(1, m.width), "…"),
 		uiKey("ctrl+s", "search"), uiKey("tab", "next"), uiKey("enter", "edit / select"), uiKey("esc", "back"))
 }
@@ -395,13 +409,14 @@ func (m searchFilterForm) View() tea.View {
 const searchLabelWidth = 12
 
 var searchFieldHelp = [searchFilterFields]string{
-	"Required · title, author, or ISBN",
+	"Required · title, author, ISBN, or DOI",
 	"Four-digit year · leave blank for any",
 	"Four-digit year · leave blank for any",
 	"Enter to choose · pick several or none",
 	"Enter to choose · pick several or none",
 	"Space toggles · match the query as a phrase",
 	"Enter to choose the result order",
+	"Space switches books and articles · a DOI always searches articles",
 	"Enter or Ctrl+S runs the search",
 }
 
@@ -485,6 +500,9 @@ func searchFilterChips(opts *zlib.SearchOptions) []string {
 		return nil
 	}
 	var chips []string
+	if opts.Articles {
+		chips = append(chips, "Articles")
+	}
 	switch {
 	case opts.FromYear > 0 && opts.ToYear > 0:
 		chips = append(chips, fmt.Sprintf("%d–%d", opts.FromYear, opts.ToYear))

@@ -238,3 +238,48 @@ test("saving defaults and toggling the theme wait for each other without losing 
     defaults.release();
   }
 });
+
+test("article keywords survive pagination and DOI detection is temporary", async ({
+  page,
+  signedIn: base,
+}) => {
+  const searches = await catalog(page);
+  await page.goto(base + "/search?q=River&page=2");
+  const query = page.getByLabel("Search query");
+  const books = page.getByRole("button", { name: "Books", exact: true });
+  const articles = page.getByRole("button", { name: "Articles", exact: true });
+  await expect(
+    page.getByRole("article", { name: "River Atlas" }),
+  ).toBeVisible();
+  expect(searches[0]).not.toHaveProperty("content_type");
+  await articles.click();
+  await expect(
+    page.getByRole("status").filter({ hasText: "Page 1 of 3" }),
+  ).toBeVisible();
+  await expect
+    .poll(() => searches.at(-1))
+    .toMatchObject({
+      q: "River",
+      content_type: "article",
+      page: "1",
+    });
+  await page.keyboard.press("ArrowRight");
+  await expect
+    .poll(() => searches.at(-1))
+    .toMatchObject({
+      content_type: "article",
+      page: "2",
+    });
+  await books.click();
+  await expect(books).toHaveAttribute("aria-pressed", "true");
+  await query.fill("https://doi.org/10.1234/example");
+  await expect(articles).toHaveAttribute("aria-pressed", "true");
+  await query.press("Enter");
+  await expect(
+    page.getByRole("article", {
+      name: "https://doi.org/10.1234/example Atlas",
+    }),
+  ).toBeVisible();
+  await query.fill("River");
+  await expect(books).toHaveAttribute("aria-pressed", "true");
+});

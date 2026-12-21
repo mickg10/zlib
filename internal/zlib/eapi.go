@@ -23,6 +23,7 @@ const (
 )
 
 type eapiBook struct {
+	ContentType    string `json:"content_type"`
 	ID             any    `json:"id"`
 	Hash           string `json:"hash"`
 	Title          string `json:"title"`
@@ -114,6 +115,13 @@ func (c *Client) searchEAPIContext(ctx context.Context, query string, page, coun
 		"message": {query},
 		"page":    {strconv.Itoa(page)},
 		"limit":   {strconv.Itoa(count)},
+	}
+	doi := ArticleDOI(query)
+	if doi != "" {
+		values.Set("message", doi)
+	}
+	if doi != "" || (opts != nil && opts.Articles) {
+		values.Set("content_type", "article")
 	}
 	if opts != nil {
 		if opts.Exact {
@@ -319,6 +327,12 @@ func isEAPIEnvelope(body []byte) bool {
 
 func (c *Client) mapEAPIBook(item eapiBook) Book {
 	id := eapiString(item.ID)
+	var doi string
+	if item.ContentType == "article" {
+		// Article records carry the DOI in the field used for book ISBNs.
+		doi = ArticleDOI(eapiString(item.Identifier))
+		item.Identifier = nil
+	}
 	isbn := eapiString(item.Identifier)
 	if isbn == "" {
 		isbn = eapiString(item.ISBN)
@@ -328,6 +342,8 @@ func (c *Client) mapEAPIBook(item eapiBook) Book {
 		size = eapiString(item.Filesize)
 	}
 	book := Book{
+		ContentType: item.ContentType,
+		DOI:         doi,
 		ID:          id,
 		Hash:        item.Hash,
 		ISBN:        isbn,
