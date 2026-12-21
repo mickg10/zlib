@@ -69,7 +69,15 @@ func (m searchSelectModel) positionLabel() string {
 	if len(m.books) == 0 {
 		return ""
 	}
-	return fmt.Sprintf("Book %d of %d", min(max(0, m.cursor), len(m.books)-1)+1, len(m.books))
+	cursor := min(max(0, m.cursor), len(m.books)-1)
+	return fmt.Sprintf("%s %d of %d", recordLabel(m.books[cursor]), cursor+1, len(m.books))
+}
+
+func recordLabel(book zlib.Book) string {
+	if book.ContentType == "article" {
+		return "Article"
+	}
+	return "Book"
 }
 
 // joinStatus joins the non-empty parts of a list status line.
@@ -129,7 +137,7 @@ func (m searchSelectModel) feedViewWith(column, empty, status, navigation string
 
 	if m.detailOpen {
 		book := m.selectedBook()
-		return "Book details\n\n" + selectedBookCardWithCover(book, width, height, m.details.coverView(m.selectedBookRef(), book.Cover)) + "\n\n" + "Enter download · s Send to Kindle · Esc back"
+		return recordLabel(book) + " details\n\n" + selectedBookCardWithCover(book, width, height, m.details.coverView(m.selectedBookRef(), book.Cover)) + "\n\n" + "Enter download · s Send to Kindle · Esc back"
 	}
 	showCard := m.hasBookCard()
 	if showCard {
@@ -334,6 +342,9 @@ func selectedBookCardWithCover(book zlib.Book, width, height int, cover string) 
 	lines = append(lines, muted.Render(ansi.Truncate(strings.Join(details, " · "), inner, "…")))
 	if selectedBookCardRows(width, height) == 8 {
 		details = details[:0]
+		if book.DOI != "" {
+			details = append(details, "DOI: "+bookCell(book.DOI))
+		}
 		for _, value := range []string{book.Language, book.Publisher} {
 			if value = bookCell(value); value != "" {
 				details = append(details, value)
@@ -357,6 +368,12 @@ func selectedBookCardWithCover(book zlib.Book, width, height int, cover string) 
 			return label + ": " + bookCell(value)
 		}
 		category := field("Categories", book.Categories)
+		id1, id2 := field("ISBN 10", book.ISBN10), field("ISBN 13", book.ISBN13)
+		if book.DOI != "" {
+			id1, id2 = field("DOI", book.DOI), ""
+		} else if book.Identifier != "" {
+			id1, id2 = field("Identifier", book.Identifier), ""
+		}
 		if width < 78 {
 			lines = append(lines,
 				line(field("Year", book.Year), field("Ed", book.Edition), bookCell(book.Pages)),
@@ -370,13 +387,13 @@ func selectedBookCardWithCover(book zlib.Book, width, height int, cover string) 
 				}
 				lines = append(lines, muted.Render(ansi.Truncate(value, inner, "…")))
 			}
-			lines = append(lines, line(field("ISBN 10", book.ISBN10)), line(field("ISBN 13", book.ISBN13)))
+			lines = append(lines, line(id1), line(id2))
 		} else {
 			lines = append(lines,
 				line(field("Year", book.Year), field("Edition", book.Edition), field("Pages", book.Pages)),
 				line(field("Language", book.Language), field("Publisher", book.Publisher)),
 			)
-			lines = append(lines, line(category), line(field("ISBN 10", book.ISBN10), field("ISBN 13", book.ISBN13)))
+			lines = append(lines, line(category), line(id1, id2))
 		}
 	}
 	lines = append(lines, muted.Render(ansi.Truncate("ID: "+bookCommandID(book), inner, "…")))

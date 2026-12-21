@@ -75,7 +75,7 @@ func TestSearchFilterFormValidatesYearsAndFits(t *testing.T) {
 				t.Fatalf("picker exceeds %v", size)
 			}
 		}
-		m.picker, m.cursor = -1, 7
+		m.picker, m.cursor = -1, searchFilterFields-1
 		if !strings.Contains(ansi.Strip(m.View().Content), "Search") {
 			t.Fatalf("focused Search action is hidden at %v", size)
 		}

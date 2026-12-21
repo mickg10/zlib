@@ -238,3 +238,108 @@ test("saving defaults and toggling the theme wait for each other without losing 
     defaults.release();
   }
 });
+
+test("article keywords survive pagination and DOI detection is temporary", async ({
+  page,
+  signedIn: base,
+}) => {
+  const searches = await catalog(page);
+  await page.goto(base + "/search?q=River&page=2");
+  const query = page.getByLabel("Search query");
+  const books = page.getByRole("button", { name: "Books", exact: true });
+  const articles = page.getByRole("button", { name: "Articles", exact: true });
+  await expect(
+    page.getByRole("article", { name: "River Atlas" }),
+  ).toBeVisible();
+  expect(searches[0]).not.toHaveProperty("content_type");
+  await articles.click();
+  await expect(
+    page.getByRole("status").filter({ hasText: "Page 1 of 3" }),
+  ).toBeVisible();
+  await expect
+    .poll(() => searches.at(-1))
+    .toMatchObject({
+      q: "River",
+      content_type: "article",
+      page: "1",
+    });
+  await page.keyboard.press("ArrowRight");
+  await expect
+    .poll(() => searches.at(-1))
+    .toMatchObject({
+      content_type: "article",
+      page: "2",
+    });
+  await books.click();
+  await expect(books).toHaveAttribute("aria-pressed", "true");
+  await query.fill("https://doi.org/10.1234/example");
+  await expect(articles).toHaveAttribute("aria-pressed", "true");
+  await query.press("Enter");
+  await expect(
+    page.getByRole("article", {
+      name: "https://doi.org/10.1234/example Atlas",
+    }),
+  ).toBeVisible();
+  await query.fill("River");
+  await expect(books).toHaveAttribute("aria-pressed", "true");
+});
+
+test("article details, author links and recent searches keep the article catalog", async ({
+  page,
+  signedIn: base,
+}) => {
+  const searches = await catalog(page);
+  await page.route("**/api/v1/settings", async (route) => {
+    const res = await route.fetch();
+    const settings = await res.json();
+    settings.signedIn = true;
+    settings.options.Format = "epub";
+    await route.fulfill({ json: settings });
+  });
+  await page.route("**/api/v1/book/17*", (route) =>
+    route.fulfill({
+      json: {
+        id: "17:fixture",
+        content_type: "article",
+        doi: "10.1234/sample",
+        authors: ["One, A", "Two, B"],
+      },
+    }),
+  );
+  await page.goto(base + "/search?q=fixture");
+  await page.getByRole("button", { name: "Next page" }).click();
+  await expect
+    .poll(() => searches.at(-1))
+    .toMatchObject({ page: "2", format: "epub" });
+  const query = page.getByLabel("Search query");
+  await query.fill("doi:\u00a010.1234/sample");
+  await query.press("Enter");
+  await expect.poll(() => searches.at(-1)?.format).toBe("");
+  const books = page.getByRole("button", { name: "Books", exact: true });
+  await books.click();
+  await expect
+    .poll(() => searches.at(-1))
+    .toMatchObject({ content_type: "book", format: "epub" });
+  await page.getByRole("button", { name: "Articles", exact: true }).click();
+  // Restoring the original query can reuse the cached response.
+  await expect(
+    page.getByRole("button", { name: "All", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await page.locator("article .book-open-btn").first().click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByText("Article details")).toBeVisible();
+  await expect(
+    dialog.getByText("10.1234/sample", { exact: true }),
+  ).toBeVisible();
+  await dialog.getByRole("link", { name: "Two, B" }).click();
+  await expect
+    .poll(() => searches.at(-1))
+    .toMatchObject({ q: "Two, B", content_type: "article", format: "" });
+  await page.goto(base + "/search");
+  await page.getByRole("button", { name: "Two, B", exact: true }).click();
+  await expect(page).toHaveURL(/content_type=article/);
+  await page.getByRole("button", { name: "PDF", exact: true }).click();
+  await expect
+    .poll(() => searches.at(-1))
+    .toMatchObject({ q: "Two, B", content_type: "article", format: "pdf" });
+});

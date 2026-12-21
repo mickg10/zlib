@@ -35,6 +35,7 @@ the non-interactive forms below.
 | Request | Non-interactive command | Output |
 | --- | --- | --- |
 | Find books | `zlib search "query" --json --count 10` | Object with `books`, `page`, `total_pages` |
+| Find articles | `zlib search --articles "query" --json` or `zlib search "<doi>" --json` | Same search object, with `doi` when available |
 | Filter formats | `zlib search "query" --ext epub --ext pdf --json --count 10` | Same search object |
 | Browse saved books | `zlib favorites --json --page 1` | Object with `books`, `page`, `total_pages` |
 | Recommendations | `zlib recommended --json` | Array of books |

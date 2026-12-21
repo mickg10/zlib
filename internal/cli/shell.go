@@ -22,9 +22,10 @@ import (
 )
 
 var tuiCmd = &cobra.Command{
-	Use:   "tui",
-	Short: "Open the terminal UI",
-	Args:  cobra.NoArgs,
+	Use:     "tui",
+	Aliases: []string{"tuui"},
+	Short:   "Open the terminal UI",
+	Args:    cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		if !isInteractive() {
 			return fmt.Errorf("zlib tui requires an interactive terminal")
@@ -740,6 +741,17 @@ func (m *shellModel) dispatch(value string) tea.Cmd {
 			m.setError(err.Error())
 			return nil
 		}
+		flag, query, _ := strings.Cut(arg, " ")
+		if flag == "--articles" || flag == "--books" {
+			if opts == nil {
+				opts = &zlib.SearchOptions{}
+			}
+			opts.ContentType = "book"
+			if flag == "--articles" {
+				opts.ContentType = "article"
+			}
+			arg = strings.TrimSpace(query)
+		}
 		if arg == "" {
 			return m.open("search-form", newSearchFilterForm("", opts))
 		}
@@ -835,7 +847,7 @@ func (m *shellModel) completed() tea.Cmd {
 		}
 		c, err := loadClient()
 		if err != nil {
-			m.pending = "/search " + page.query
+			m.pending = searchResumeCommand(page.query, page.searchOptions())
 			m.home()
 			m.setError(shellErrorText(err))
 			return nil

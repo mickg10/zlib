@@ -30,6 +30,24 @@ zlib search "civilized to death" --full-title
 `--ext` is repeatable; `--format` is its alias. `--full-title` prevents title
 truncation in the table. Use `--json --count 10` for [scripts and agents](agents.md).
 
+### Articles
+
+Paste a DOI, a `doi:` reference or a DOI resolver URL to search articles
+automatically. For a title, author or topic, use `--articles`.
+
+```sh
+zlib search 10.1021/jp952903y
+zlib search --articles "oxygen diffusion" --ext pdf --json
+```
+
+Use `--books` to search the book catalog for a DOI. Article searches ignore
+saved book formats so an EPUB preference cannot hide a PDF. Explicit filters
+such as `--ext pdf` still apply.
+
+Article results use the same `id:hash` download
+reference as books. JSON keeps the `books` array and includes
+`content_type: "article"` and a `doi` when available.
+
 ## Download a result
 
 Copy the complete reference from a result's ID column or JSON `id` field.

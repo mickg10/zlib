@@ -16,15 +16,17 @@ import (
 // mcpBook is the compact book an agent needs to choose and download a result.
 // Covers, page URLs and EAPI download paths are left out to save tokens.
 type mcpBook struct {
-	ID        string   `json:"id" jsonschema:"Book reference in id:hash format; pass it to get_book or download_book."`
-	Name      string   `json:"name"`
-	Authors   []string `json:"authors,omitempty"`
-	Publisher string   `json:"publisher,omitempty"`
-	Year      string   `json:"year,omitempty"`
-	Language  string   `json:"language,omitempty"`
-	Extension string   `json:"extension,omitempty"`
-	Size      string   `json:"size,omitempty"`
-	Rating    string   `json:"rating,omitempty"`
+	ContentType string   `json:"content_type,omitempty"`
+	DOI         string   `json:"doi,omitempty"`
+	ID          string   `json:"id" jsonschema:"Book reference in id:hash format; pass it to get_book or download_book."`
+	Name        string   `json:"name"`
+	Authors     []string `json:"authors,omitempty"`
+	Publisher   string   `json:"publisher,omitempty"`
+	Year        string   `json:"year,omitempty"`
+	Language    string   `json:"language,omitempty"`
+	Extension   string   `json:"extension,omitempty"`
+	Size        string   `json:"size,omitempty"`
+	Rating      string   `json:"rating,omitempty"`
 }
 
 type mcpBookDetails struct {
@@ -45,12 +47,14 @@ type mcpBookPage struct {
 }
 
 type mcpHistoryItem struct {
-	ID        string   `json:"id" jsonschema:"Book reference in id:hash format."`
-	Name      string   `json:"name"`
-	Authors   []string `json:"authors,omitempty"`
-	Extension string   `json:"extension,omitempty"`
-	Size      string   `json:"size,omitempty"`
-	Date      string   `json:"date,omitempty"`
+	ContentType string   `json:"content_type,omitempty"`
+	DOI         string   `json:"doi,omitempty"`
+	ID          string   `json:"id" jsonschema:"Book reference in id:hash format."`
+	Name        string   `json:"name"`
+	Authors     []string `json:"authors,omitempty"`
+	Extension   string   `json:"extension,omitempty"`
+	Size        string   `json:"size,omitempty"`
+	Date        string   `json:"date,omitempty"`
 }
 
 type mcpHistoryPage struct {
@@ -69,15 +73,17 @@ func compactBook(b zlib.Book) mcpBook {
 		year = ""
 	}
 	return mcpBook{
-		ID:        id,
-		Name:      b.Name,
-		Authors:   b.Authors,
-		Publisher: b.Publisher,
-		Year:      year,
-		Language:  b.Language,
-		Extension: b.Extension,
-		Size:      b.Size,
-		Rating:    b.Rating,
+		ID:          id,
+		Name:        b.Name,
+		ContentType: b.ContentType,
+		DOI:         b.DOI,
+		Authors:     b.Authors,
+		Publisher:   b.Publisher,
+		Year:        year,
+		Language:    b.Language,
+		Extension:   b.Extension,
+		Size:        b.Size,
+		Rating:      b.Rating,
 	}
 }
 
@@ -111,12 +117,14 @@ func compactHistoryPage(result zlib.DownloadHistoryResult) mcpHistoryPage {
 	items := make([]mcpHistoryItem, 0, len(result.Items))
 	for _, item := range result.Items {
 		items = append(items, mcpHistoryItem{
-			ID:        item.ID,
-			Name:      item.Name,
-			Authors:   item.Authors,
-			Extension: item.Extension,
-			Size:      item.Size,
-			Date:      item.Date,
+			ID:          item.ID,
+			Name:        item.Name,
+			ContentType: item.ContentType,
+			DOI:         item.DOI,
+			Authors:     item.Authors,
+			Extension:   item.Extension,
+			Size:        item.Size,
+			Date:        item.Date,
 		})
 	}
 	return mcpHistoryPage{Items: items, Page: result.Page, TotalPages: result.TotalPages}

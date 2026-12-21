@@ -1,5 +1,26 @@
 import type { Settings } from "../api";
 
+// Match ArticleDOI on the server. Decode only the path of a resolver URL.
+export function isDOI(query: string) {
+  let s = query.trim();
+  const url = s.match(/^https?:\/\/(?:dx\.)?doi\.org\/([^?#]*)/i);
+  if (url) {
+    try {
+      s = decodeURIComponent(url[1]);
+    } catch {
+      return false;
+    }
+  } else {
+    s = s.replace(/^doi:\p{White_Space}*/iu, "");
+  }
+  return /^10\.\d{4,9}\/[^\p{White_Space}\p{Cc}]+$/u.test(s);
+}
+
+export function articleSearch(params: URLSearchParams) {
+  const catalog = params.get("content_type");
+  return catalog ? catalog === "article" : isDOI(params.get("q") || "");
+}
+
 // A shared or explicitly reset search must not inherit the viewer's defaults.
 export function searchParams(raw: string, defaults: Settings["options"]) {
   const params = new URLSearchParams(raw);
@@ -16,8 +37,10 @@ export function searchParams(raw: string, defaults: Settings["options"]) {
     !params.has("custom") &&
     !Object.keys(filters).some((k) => params.has(k))
   ) {
+    const articles = articleSearch(params);
     for (const [key, value] of Object.entries(filters)) {
-      if (value) params.set(key, String(value));
+      if (value && (key === "count" || !articles))
+        params.set(key, String(value));
     }
   }
   return params;

@@ -73,6 +73,7 @@ export function BookDetailModal({
     book.name?.trim() || t("Untitled", "无标题"),
   );
 
+  const article = b.content_type === "article";
   const liked = isBookFavorited(b.id, favIDs.data, saved);
   const [expanded, setExpanded] = useState(false);
 
@@ -122,6 +123,8 @@ export function BookDetailModal({
   const facts = [
     [t("Publisher", "出版社"), b.publisher],
     [t("Edition", "版本"), b.edition],
+    ["DOI", b.doi],
+    [t("Identifier", "标识符"), b.identifier],
     ["ISBN", b.isbn_13 || b.isbn || b.isbn_10],
     [t("Downloaded", "下载日期"), b.date],
     [t("Categories", "分类"), categories.join(" · ")],
@@ -145,7 +148,9 @@ export function BookDetailModal({
           <div className="detail-topbar">
             <div className="flex shrink-0 items-center gap-2">
               <BookOpen size={16} aria-hidden="true" />
-              {t("Book details", "图书详情")}
+              {article
+                ? t("Article details", "文章详情")
+                : t("Book details", "图书详情")}
             </div>
             <button
               type="button"
@@ -177,12 +182,23 @@ export function BookDetailModal({
                     ? b.authors.map((author) => (
                         <Link
                           key={author}
-                          to={"/search?q=" + encodeURIComponent(author)}
+                          to={
+                            "/search?q=" +
+                            encodeURIComponent(author) +
+                            (article ? "&content_type=article" : "")
+                          }
                           onClick={close}
-                          title={t(
-                            "Find books by this author",
-                            "搜索这位作者的图书",
-                          )}
+                          title={
+                            article
+                              ? t(
+                                  "Find articles by this author",
+                                  "搜索这位作者的文章",
+                                )
+                              : t(
+                                  "Find books by this author",
+                                  "搜索这位作者的图书",
+                                )
+                          }
                         >
                           {author}
                         </Link>
@@ -233,7 +249,7 @@ export function BookDetailModal({
                   className="animate-spin"
                   aria-hidden="true"
                 />
-                {t("Loading book details…", "正在加载图书详情…")}
+                {t("Loading details…", "正在加载详情…")}
               </div>
             )}
             {detail.error && (
@@ -283,7 +299,11 @@ export function BookDetailModal({
                 {facts.map(([label, value]) => (
                   <div key={label}>
                     <dt>{label}</dt>
-                    <dd translate={label === "ISBN" ? "no" : undefined}>
+                    <dd
+                      translate={
+                        label === "ISBN" || label === "DOI" ? "no" : undefined
+                      }
+                    >
                       {value}
                     </dd>
                   </div>
