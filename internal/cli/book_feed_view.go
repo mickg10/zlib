@@ -371,6 +371,8 @@ func selectedBookCardWithCover(book zlib.Book, width, height int, cover string) 
 		id1, id2 := field("ISBN 10", book.ISBN10), field("ISBN 13", book.ISBN13)
 		if book.DOI != "" {
 			id1, id2 = field("DOI", book.DOI), ""
+		} else if book.Identifier != "" {
+			id1, id2 = field("Identifier", book.Identifier), ""
 		}
 		if width < 78 {
 			lines = append(lines,

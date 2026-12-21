@@ -27,7 +27,7 @@ func TestSearchFlagsMapToEAPIOptions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !opts.Articles || opts.FromYear != 2001 || opts.ToYear != 2020 || !opts.Exact || opts.Order != zlib.OrderBestMatch ||
+	if opts.ContentType != "article" || opts.FromYear != 2001 || opts.ToYear != 2020 || !opts.Exact || opts.Order != zlib.OrderBestMatch ||
 		!slices.Equal(opts.Languages, []zlib.Language{zlib.LangChinese}) ||
 		!slices.Equal(opts.Extensions, []zlib.Extension{zlib.ExtEPUB, zlib.ExtPDF}) {
 		t.Fatalf("options = %+v", opts)

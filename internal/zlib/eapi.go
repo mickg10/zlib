@@ -116,11 +116,11 @@ func (c *Client) searchEAPIContext(ctx context.Context, query string, page, coun
 		"page":    {strconv.Itoa(page)},
 		"limit":   {strconv.Itoa(count)},
 	}
-	doi := ArticleDOI(query)
-	if doi != "" {
-		values.Set("message", doi)
-	}
-	if doi != "" || (opts != nil && opts.Articles) {
+	effective := opts.ForQuery(query)
+	if effective.ContentType == "article" {
+		if doi := ArticleDOI(query); doi != "" {
+			values.Set("message", doi)
+		}
 		values.Set("content_type", "article")
 	}
 	if opts != nil {
@@ -136,7 +136,7 @@ func (c *Client) searchEAPIContext(ctx context.Context, query string, page, coun
 		for _, language := range opts.Languages {
 			values.Add("languages[]", strings.ToLower(string(language)))
 		}
-		for _, extension := range opts.Extensions {
+		for _, extension := range effective.Extensions {
 			values.Add("extensions[]", strings.ToLower(extension.String()))
 		}
 		if opts.Order != "" {
@@ -327,10 +327,10 @@ func isEAPIEnvelope(body []byte) bool {
 
 func (c *Client) mapEAPIBook(item eapiBook) Book {
 	id := eapiString(item.ID)
-	var doi string
-	if item.ContentType == "article" {
-		// Article records carry the DOI in the field used for book ISBNs.
-		doi = ArticleDOI(eapiString(item.Identifier))
+	// Check the identifier independently so a missing catalog cannot turn a DOI into an ISBN.
+	identifier := eapiString(item.Identifier)
+	doi := ArticleDOI(identifier)
+	if doi != "" || item.ContentType == "article" {
 		item.Identifier = nil
 	}
 	isbn := eapiString(item.Identifier)
@@ -363,6 +363,9 @@ func (c *Client) mapEAPIBook(item eapiBook) Book {
 		Categories:  eapiCategoryText(item.Categories),
 		Edition:     eapiString(item.Edition),
 		Pages:       eapiString(item.Pages),
+	}
+	if doi == "" && item.ContentType == "article" {
+		book.Identifier = identifier
 	}
 	if book.Categories == "" {
 		book.Categories = eapiCategoryText(item.Category)
@@ -413,7 +416,13 @@ func (c *Client) mapEAPIBook(item eapiBook) Book {
 	} else {
 		book.DownloadURL = absolutizeURL(c.domain, item.DownloadPath)
 	}
-	if item.Author != "" {
+	if item.ContentType == "article" {
+		for author := range strings.SplitSeq(item.Author, ";") {
+			if name := strings.TrimSpace(author); name != "" {
+				book.Authors = append(book.Authors, name)
+			}
+		}
+	} else if item.Author != "" {
 		book.Authors = []string{item.Author}
 	}
 	return book

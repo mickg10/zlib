@@ -40,8 +40,11 @@ zlib search 10.1021/jp952903y
 zlib search --articles "oxygen diffusion" --ext pdf --json
 ```
 
-The usual filters apply. If a PDF is missing, check whether your saved
-format filters exclude PDF. Article results use the same `id:hash` download
+Use `--books` to search the book catalog for a DOI. Article searches ignore
+saved book formats so an EPUB preference cannot hide a PDF. Explicit filters
+such as `--ext pdf` still apply.
+
+Article results use the same `id:hash` download
 reference as books. JSON keeps the `books` array and includes
 `content_type: "article"` and a `doi` when available.
 

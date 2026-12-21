@@ -3,20 +3,49 @@ package zlib
 import (
 	"context"
 	"fmt"
+	"net/url"
 	"regexp"
 	"strings"
+	"unicode"
 )
 
-// Match a whole identifier so a title mentioning a DOI remains a keyword search.
-// Keep the suffix intact, including punctuation and additional slashes.
-var doiPattern = regexp.MustCompile(`(?i)^(?:doi:\s*|https?://(?:dx\.)?doi\.org/)?(10\.[0-9]{4,9}/[^[:space:]]+)$`)
+var doiPattern = regexp.MustCompile(`^10\.[0-9]{4,9}/.+$`)
 
-// ArticleDOI returns the bare DOI, or an empty string for other queries.
+// ArticleDOI recognizes a whole DOI, including resolver links copied from a
+// browser. Decode only URL paths. Punctuation and plus signs can be part of a DOI.
 func ArticleDOI(query string) string {
-	if match := doiPattern.FindStringSubmatch(strings.TrimSpace(query)); match != nil {
-		return match[1]
+	s := strings.TrimSpace(query)
+	switch {
+	case len(s) >= 4 && strings.EqualFold(s[:4], "doi:"):
+		s = strings.TrimSpace(s[4:])
+	case !strings.HasPrefix(s, "10."):
+		u, err := url.Parse(s)
+		if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.User != nil ||
+			(!strings.EqualFold(u.Host, "doi.org") && !strings.EqualFold(u.Host, "dx.doi.org")) {
+			return ""
+		}
+		s = strings.TrimPrefix(u.Path, "/")
 	}
-	return ""
+	if !doiPattern.MatchString(s) || strings.IndexFunc(s, unicode.IsSpace) >= 0 || strings.IndexFunc(s, unicode.IsControl) >= 0 {
+		return ""
+	}
+	return s
+}
+
+// ForQuery resolves automatic catalog choice without changing the saved filters.
+// Book format preferences should not hide article PDFs. Explicit filters still apply.
+func (opts *SearchOptions) ForQuery(query string) SearchOptions {
+	var out SearchOptions
+	if opts != nil {
+		out = *opts
+	}
+	if out.ContentType == "" && ArticleDOI(query) != "" {
+		out.ContentType = "article"
+	}
+	if out.ContentType == "article" && out.DefaultFormats {
+		out.Extensions = nil
+	}
+	return out
 }
 
 func (c *Client) Search(query string, page, count int, opts *SearchOptions) (SearchResult, error) {

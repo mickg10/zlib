@@ -8,16 +8,19 @@ import (
 )
 
 type searchFilterValues struct {
-	Articles   bool
-	Extensions []string
-	Languages  []string
-	FromYear   int
-	ToYear     int
-	Exact      bool
-	Order      string
+	ContentType string
+	Extensions  []string
+	Languages   []string
+	FromYear    int
+	ToYear      int
+	Exact       bool
+	Order       string
 }
 
 func searchOptions(values searchFilterValues) (*zlib.SearchOptions, error) {
+	if values.ContentType != "" && values.ContentType != "book" && values.ContentType != "article" {
+		return nil, fmt.Errorf("content_type must be book or article")
+	}
 	from, to := values.FromYear, values.ToYear
 	if from < 0 || to < 0 || from > 0 && from < 1000 || to > 0 && to < 1000 || from > 9999 || to > 9999 || from > 0 && to > 0 && from > to {
 		return nil, fmt.Errorf("invalid year range: years must be between 1000 and 9999, with the earliest year first")
@@ -35,7 +38,7 @@ func searchOptions(values searchFilterValues) (*zlib.SearchOptions, error) {
 			return nil, fmt.Errorf("invalid search order %q", values.Order)
 		}
 	}
-	opts := &zlib.SearchOptions{Articles: values.Articles, FromYear: from, ToYear: to, Exact: values.Exact, Order: order}
+	opts := &zlib.SearchOptions{ContentType: values.ContentType, FromYear: from, ToYear: to, Exact: values.Exact, Order: order}
 	seen := make(map[zlib.Extension]bool)
 	for _, raw := range values.Extensions {
 		ext := zlib.Extension(strings.ToUpper(strings.TrimPrefix(strings.TrimSpace(raw), ".")))
@@ -50,7 +53,7 @@ func searchOptions(values searchFilterValues) (*zlib.SearchOptions, error) {
 			opts.Languages = append(opts.Languages, zlib.Language(language))
 		}
 	}
-	if len(opts.Extensions) == 0 && len(opts.Languages) == 0 && from == 0 && to == 0 && !values.Exact && !values.Articles && order == "" {
+	if len(opts.Extensions) == 0 && len(opts.Languages) == 0 && from == 0 && to == 0 && !values.Exact && values.ContentType == "" && order == "" {
 		return nil, nil
 	}
 	return opts, nil

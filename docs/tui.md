@@ -56,7 +56,8 @@ Direct commands such as `zlib search` and `zlib history --json` still work.
 In `zlib tui` (also `zlib tuui`), open `/search` and paste a DOI to find an
 article. For keywords, Tab to **Catalog** and press Space to switch between
 Books and Articles. Press Ctrl+S to search. Select a result and press Enter
-to confirm the download.
+to confirm the download. You can also run `/search --articles oxygen diffusion`
+directly or use `/search --books` to look up a DOI in the book catalog.
 
 The Search form shows query, year range, languages, formats, exact match, sort
 order and catalog together. With at least 20 rows the query sits in a rounded box, like a

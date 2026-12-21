@@ -18,6 +18,7 @@ export type Book = {
   edition?: string;
   content_type?: string;
   doi?: string;
+  identifier?: string;
   isbn?: string;
   isbn_13?: string;
   isbn_10?: string;
@@ -150,34 +151,48 @@ export function writeStorage(key: string, value: string) {
 
 const RECENT_KEY = "zlib_recent_searches_v1";
 
-export function readRecentSearches(): string[] {
+export type RecentSearch = { query: string; contentType?: "article" | "book" };
+
+export function readRecentSearches(): RecentSearch[] {
   try {
-    const raw = localStorage.getItem(RECENT_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
+    const parsed = JSON.parse(localStorage.getItem(RECENT_KEY) || "[]");
     if (!Array.isArray(parsed)) return [];
+    // Older versions stored only the query.
     return parsed
-      .filter((x): x is string => typeof x === "string" && x.trim().length > 0)
+      .map((x) => (typeof x === "string" ? { query: x } : x))
+      .filter(
+        (x): x is RecentSearch =>
+          typeof x?.query === "string" &&
+          x.query.trim().length > 0 &&
+          (x.contentType === undefined ||
+            x.contentType === "article" ||
+            x.contentType === "book"),
+      )
       .slice(0, 8);
   } catch {
     return [];
   }
 }
 
-export function pushRecentSearch(query: string): string[] {
+export function pushRecentSearch(
+  query: string,
+  catalog: string | null,
+): RecentSearch[] {
   const clean = query.trim();
   if (!clean) return readRecentSearches();
+  const item: RecentSearch = { query: clean };
+  if (catalog === "article" || catalog === "book") item.contentType = catalog;
   const next = [
-    clean,
+    item,
     ...readRecentSearches().filter(
-      (x) => x.toLowerCase() !== clean.toLowerCase(),
+      (x) => x.query.toLowerCase() !== clean.toLowerCase(),
     ),
   ].slice(0, 8);
   writeStorage(RECENT_KEY, JSON.stringify(next));
   return next;
 }
 
-export function clearRecentSearches(): string[] {
+export function clearRecentSearches(): RecentSearch[] {
   writeStorage(RECENT_KEY, "[]");
   return [];
 }

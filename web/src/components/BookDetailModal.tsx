@@ -124,6 +124,7 @@ export function BookDetailModal({
     [t("Publisher", "出版社"), b.publisher],
     [t("Edition", "版本"), b.edition],
     ["DOI", b.doi],
+    [t("Identifier", "标识符"), b.identifier],
     ["ISBN", b.isbn_13 || b.isbn || b.isbn_10],
     [t("Downloaded", "下载日期"), b.date],
     [t("Categories", "分类"), categories.join(" · ")],

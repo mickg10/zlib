@@ -228,7 +228,7 @@ existing book.
 
 | Tool | Mode | Description |
 | --- | --- | --- |
-| `search_books` | Read | Search books with format, language, year, and order filters |
+| `search_books` | Read | Search books or articles with filters. A DOI selects articles automatically. Set `content_type` to `article` or `book` to choose the catalog explicitly. |
 | `get_book` | Read | Fetch book metadata and description by `id:hash` |
 | `get_recommended_books` | Read | Personalized recommendations for the signed-in account |
 | `get_most_popular_books` | Read | Most popular books on Z-Library |

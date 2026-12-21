@@ -14,7 +14,6 @@ import {
 } from "lucide-react";
 import {
   isBookFavorited,
-  pushRecentSearch,
   readRecentSearches,
   useAPI,
   useFavoriteIDs,
@@ -174,7 +173,6 @@ export function Discover({ s, profile }: { s: Settings; profile?: Profile }) {
       nav("/search");
       return;
     }
-    pushRecentSearch(clean);
     nav("/search?q=" + encodeURIComponent(clean));
   }
 
@@ -211,8 +209,15 @@ export function Discover({ s, profile }: { s: Settings; profile?: Profile }) {
           {recent.length > 0 && (
             <div className="discovery-links">
               <History aria-hidden="true" size={15} />
-              {recent.map((term) => (
-                <Link key={term} to={"/search?q=" + encodeURIComponent(term)}>
+              {recent.map(({ query: term, contentType }) => (
+                <Link
+                  key={term}
+                  to={
+                    "/search?q=" +
+                    encodeURIComponent(term) +
+                    (contentType ? "&content_type=" + contentType : "")
+                  }
+                >
                   {term}
                 </Link>
               ))}

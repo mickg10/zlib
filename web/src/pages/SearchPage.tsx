@@ -32,6 +32,8 @@ import {
   type Settings,
 } from "../api";
 import {
+  articleSearch,
+  isDOI,
   languageLabel,
   PAGE_SIZES,
   parseCsvList,
@@ -86,7 +88,7 @@ export default function SearchPage({ s }: { s: Settings }) {
   useEffect(() => {
     if (yearError) document.getElementById("from-year")?.focus();
   }, [yearError, showFilters]);
-  const [recent, setRecent] = useState<string[]>(() => readRecentSearches());
+  const [recent, setRecent] = useState(readRecentSearches);
 
   // Only the applied URL drives results. Opening the panel does not start a new search.
   const applied = searchParams(sp.toString(), s.options);
@@ -94,14 +96,13 @@ export default function SearchPage({ s }: { s: Settings }) {
   const q = (sp.get("q") || "").trim();
   const page = Math.max(1, Number(sp.get("page") || "1") || 1);
   const [draft, setDraft] = useState<URLSearchParams>();
-  const filters = draft ?? applied;
-  const pending = draft && searchRequest(draft) !== apiParams;
+  const input = draft ?? sp;
+  const filters = draft ? searchParams(draft.toString(), s.options) : applied;
+  const pending = draft && searchRequest(filters) !== apiParams;
   const draftQ = filters.get("q") || "";
-  const doi =
-    /^(?:doi:\s*|https?:\/\/(?:dx\.)?doi\.org\/)?10\.\d{4,9}\/\S+$/i.test(
-      draftQ.trim(),
-    );
-  const articles = doi || filters.get("content_type") === "article";
+  const doi = isDOI(draftQ);
+  const articles = articleSearch(filters);
+  const catalog = sp.get("content_type");
   const formats = parseCsvList(filters.get("format") || "");
   const languages = parseCsvList(filters.get("language") || "");
   const order = filters.get("order") || "";
@@ -122,13 +123,12 @@ export default function SearchPage({ s }: { s: Settings }) {
 
   useEffect(() => {
     if (q) {
-      setRecent(pushRecentSearch(q));
+      setRecent(pushRecentSearch(q, catalog));
     }
-  }, [q]);
+  }, [q, catalog]);
 
   function goToPage(number: number) {
-    const next = new URLSearchParams(applied);
-    next.set("custom", "1");
+    const next = new URLSearchParams(sp);
     next.set("page", String(number));
     setSp(next);
   }
@@ -150,7 +150,6 @@ export default function SearchPage({ s }: { s: Settings }) {
     else next.delete("q");
     if (expand) next.set("advanced", "1");
     else next.delete("advanced");
-    next.set("custom", "1");
     next.delete("page");
     setDraft(undefined);
     setYearError("");
@@ -161,7 +160,12 @@ export default function SearchPage({ s }: { s: Settings }) {
     patch: Record<string, string | null>,
     submit = !showFilters,
   ) {
-    const next = new URLSearchParams(filters);
+    // Keep inherited filters separate until the reader edits one explicitly.
+    const editFilters = Object.keys(patch).some(
+      (k) => k !== "q" && k !== "content_type",
+    );
+    const next = new URLSearchParams(editFilters ? filters : input);
+    if (editFilters) next.set("custom", "1");
     for (const [k, v] of Object.entries(patch)) {
       if (!v) next.delete(k);
       else next.set(k, v);
@@ -173,7 +177,7 @@ export default function SearchPage({ s }: { s: Settings }) {
 
   function submitQuery(e: FormEvent) {
     e.preventDefault();
-    apply(new URLSearchParams(filters), !draftQ.trim());
+    apply(new URLSearchParams(input), !draftQ.trim());
   }
 
   function resetAllFilters() {
@@ -373,8 +377,7 @@ export default function SearchPage({ s }: { s: Settings }) {
             type="button"
             className="pill-btn"
             aria-pressed={!articles}
-            disabled={doi}
-            onClick={() => updateSearch({ content_type: null })}
+            onClick={() => updateSearch({ content_type: doi ? "book" : null })}
           >
             {t("Books", "图书")}
           </button>
@@ -382,7 +385,9 @@ export default function SearchPage({ s }: { s: Settings }) {
             type="button"
             className="pill-btn"
             aria-pressed={articles}
-            onClick={() => updateSearch({ content_type: "article" })}
+            onClick={() =>
+              updateSearch({ content_type: doi ? null : "article" })
+            }
           >
             {t("Articles", "文章")}
           </button>
@@ -738,12 +743,17 @@ export default function SearchPage({ s }: { s: Settings }) {
                 </Button>
               </div>
               <div className="chip-row">
-                {recent.map((term) => (
+                {recent.map(({ query: term, contentType }) => (
                   <button
                     key={term}
                     type="button"
                     className="pill-btn"
-                    onClick={() => updateSearch({ q: term }, true)}
+                    onClick={() =>
+                      updateSearch(
+                        { q: term, content_type: contentType || null },
+                        true,
+                      )
+                    }
                   >
                     <Search size={12} aria-hidden="true" />
                     {term}

@@ -33,5 +33,5 @@ func defaultSearchOptions() (*zlib.SearchOptions, error) {
 	if len(extensions) == 0 {
 		return nil, nil
 	}
-	return &zlib.SearchOptions{Extensions: extensions}, nil
+	return &zlib.SearchOptions{Extensions: extensions, DefaultFormats: true}, nil
 }

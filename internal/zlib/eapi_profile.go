@@ -146,6 +146,7 @@ func (c *Client) downloadHistoryEAPIContext(ctx context.Context, page int) (Down
 			Date:        date,
 			ContentType: book.ContentType,
 			DOI:         book.DOI,
+			Identifier:  book.Identifier,
 			ISBN:        book.ISBN,
 			ISBN10:      book.ISBN10,
 			ISBN13:      book.ISBN13,

@@ -31,7 +31,7 @@ func Ref(b zlib.Book) string {
 }
 
 func History(h zlib.DownloadHistoryItem) zlib.Book {
-	return zlib.Book{ID: h.ID, Hash: h.Hash, Name: h.Name, Authors: h.Authors, Cover: h.Cover, Year: h.Year, Extension: h.Extension, Size: h.Size, ContentType: h.ContentType, DOI: h.DOI, ISBN: h.ISBN, ISBN10: h.ISBN10, ISBN13: h.ISBN13}
+	return zlib.Book{ID: h.ID, Hash: h.Hash, Name: h.Name, Authors: h.Authors, Cover: h.Cover, Year: h.Year, Extension: h.Extension, Size: h.Size, ContentType: h.ContentType, DOI: h.DOI, Identifier: h.Identifier, ISBN: h.ISBN, ISBN10: h.ISBN10, ISBN13: h.ISBN13}
 }
 
 // The upstream saved feed is read-only. Keep additions and hidden entries

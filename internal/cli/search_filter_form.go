@@ -51,7 +51,8 @@ type searchFilterForm struct {
 	query, yearFrom, yearTo              string
 	languages                            []zlib.Language
 	extensions                           []zlib.Extension
-	exact, articles                      bool
+	exact, defaultFormats                bool
+	contentType                          string
 	order                                zlib.OrderOption
 	message                              string
 	messageField                         int // field the validation message belongs to
@@ -65,7 +66,8 @@ func newSearchFilterForm(query string, opts *zlib.SearchOptions) searchFilterFor
 	m.input.KeyMap.Paste.SetKeys("ctrl+v", "ctrl+shift+v", "shift+insert")
 	m.input.SetWidth(70)
 	if opts != nil {
-		m.exact, m.order, m.articles = opts.Exact, opts.Order, opts.Articles
+		m.exact, m.order = opts.Exact, opts.Order
+		m.contentType, m.defaultFormats = opts.ContentType, opts.DefaultFormats
 		m.languages = slices.Clone(opts.Languages)
 		m.extensions = slices.Clone(opts.Extensions)
 		if opts.FromYear > 0 {
@@ -166,6 +168,10 @@ func (m searchFilterForm) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 					}
 				case 4:
 					value := searchFormats[m.choice]
+					if m.defaultFormats {
+						m.extensions = m.visibleFormats()
+						m.defaultFormats = false
+					}
 					if i := slices.Index(m.extensions, value); i >= 0 {
 						m.extensions = slices.Delete(m.extensions, i, i+1)
 					} else {
@@ -217,8 +223,13 @@ func (m searchFilterForm) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			case 5:
 				m.exact = !m.exact
 			case 7:
-				if zlib.ArticleDOI(m.query) == "" {
-					m.articles = !m.articles
+				autoArticle := zlib.ArticleDOI(m.query) != ""
+				if (m.contentType == "article" && !autoArticle) || (m.contentType == "book" && autoArticle) {
+					m.contentType = ""
+				} else if autoArticle {
+					m.contentType = "book"
+				} else {
+					m.contentType = "article"
 				}
 			case 8:
 				return m, m.submit()
@@ -284,7 +295,15 @@ func parseSearchYear(value string) (int, error) {
 func (m searchFilterForm) searchOptions() *zlib.SearchOptions {
 	from, _ := parseSearchYear(m.yearFrom)
 	to, _ := parseSearchYear(m.yearTo)
-	return &zlib.SearchOptions{Articles: m.articles, FromYear: from, ToYear: to, Languages: slices.Clone(m.languages), Extensions: slices.Clone(m.extensions), Exact: m.exact, Order: m.order}
+	return &zlib.SearchOptions{
+		ContentType: m.contentType, DefaultFormats: m.defaultFormats,
+		FromYear: from, ToYear: to, Languages: slices.Clone(m.languages),
+		Extensions: slices.Clone(m.extensions), Exact: m.exact, Order: m.order,
+	}
+}
+
+func (m searchFilterForm) visibleFormats() []zlib.Extension {
+	return m.searchOptions().ForQuery(m.query).Extensions
 }
 
 func (m searchFilterForm) View() tea.View {
@@ -336,8 +355,12 @@ func (m searchFilterForm) View() tea.View {
 		add(0, queryLabel, ansi.Truncate(prompt, width, "…"))
 	}
 
-	opts := m.searchOptions()
-	active := len(searchFilterChips(opts))
+	query := m.query
+	if m.cursor == 0 && m.editing {
+		query = m.input.Value()
+	}
+	opts := m.searchOptions().ForQuery(query)
+	active := len(searchFilterChips(&opts))
 	info := "none set"
 	if active > 0 {
 		info = fmt.Sprintf("%d active", active)
@@ -368,8 +391,8 @@ func (m searchFilterForm) View() tea.View {
 		langs[i] = languageLabel(v)
 	}
 	row(3, "Languages", cmp.Or(strings.Join(langs, ", "), "Any"), len(langs) == 0)
-	fmts := make([]string, len(m.extensions))
-	for i, v := range m.extensions {
+	fmts := make([]string, len(opts.Extensions))
+	for i, v := range opts.Extensions {
 		fmts[i] = v.String()
 	}
 	row(4, "Formats", cmp.Or(strings.Join(fmts, ", "), "Any"), len(fmts) == 0)
@@ -380,15 +403,11 @@ func (m searchFilterForm) View() tea.View {
 	row(5, "Exact match", exact, !m.exact)
 	row(6, "Sort by", sortLabel(m.order), m.order == "")
 	catalog := "Books"
-	if m.articles {
+	if opts.ContentType == "article" {
 		catalog = "Articles"
-	}
-	query := m.query
-	if m.cursor == 0 && m.editing {
-		query = m.input.Value()
-	}
-	if zlib.ArticleDOI(query) != "" {
-		catalog = "Articles (DOI)"
+		if m.contentType == "" {
+			catalog = "Articles (DOI)"
+		}
 	}
 	row(7, "Catalog", catalog, catalog == "Books")
 	body = append(body, "")
@@ -416,7 +435,7 @@ var searchFieldHelp = [searchFilterFields]string{
 	"Enter to choose · pick several or none",
 	"Space toggles · match the query as a phrase",
 	"Enter to choose the result order",
-	"Space switches books and articles · a DOI always searches articles",
+	"Space switches books and articles · DOI defaults to articles",
 	"Enter or Ctrl+S runs the search",
 }
 
@@ -500,7 +519,7 @@ func searchFilterChips(opts *zlib.SearchOptions) []string {
 		return nil
 	}
 	var chips []string
-	if opts.Articles {
+	if opts.ContentType == "article" {
 		chips = append(chips, "Articles")
 	}
 	switch {
@@ -541,7 +560,7 @@ func (m searchFilterForm) pickerView() tea.View {
 	rows := make([]string, 0, visible)
 	for i := start; i < min(len(options), start+visible); i++ {
 		mark := "[ ] "
-		if m.picker == 3 && slices.Contains(m.languages, searchLanguages[i]) || m.picker == 4 && slices.Contains(m.extensions, searchFormats[i]) || m.picker == 6 && m.order == searchSorts[i].value {
+		if m.picker == 3 && slices.Contains(m.languages, searchLanguages[i]) || m.picker == 4 && slices.Contains(m.visibleFormats(), searchFormats[i]) || m.picker == 6 && m.order == searchSorts[i].value {
 			mark = "[x] "
 		}
 		rows = append(rows, selectionRow(mark+options[i], i == m.choice, m.width))
@@ -565,7 +584,7 @@ func (m searchFilterForm) pickerOverlayView(title string, options []string) tea.
 	for i := start; i < min(len(options), start+visible); i++ {
 		mark := "[ ] "
 		if m.picker == 3 && slices.Contains(m.languages, searchLanguages[i]) ||
-			m.picker == 4 && slices.Contains(m.extensions, searchFormats[i]) ||
+			m.picker == 4 && slices.Contains(m.visibleFormats(), searchFormats[i]) ||
 			m.picker == 6 && m.order == searchSorts[i].value {
 			mark = "[x] "
 		}

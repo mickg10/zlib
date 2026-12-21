@@ -20,6 +20,7 @@ type Book struct {
 	Hash        string   `json:"hash,omitempty"`
 	ContentType string   `json:"content_type,omitempty"`
 	DOI         string   `json:"doi,omitempty"`
+	Identifier  string   `json:"identifier,omitempty"`
 	ISBN        string   `json:"isbn,omitempty"`
 	ISBN10      string   `json:"isbn_10,omitempty"`
 	ISBN13      string   `json:"isbn_13,omitempty"`
@@ -75,6 +76,7 @@ type DownloadHistoryItem struct {
 	Hash        string   `json:"hash,omitempty"`
 	ContentType string   `json:"content_type,omitempty"`
 	DOI         string   `json:"doi,omitempty"`
+	Identifier  string   `json:"identifier,omitempty"`
 	Name        string   `json:"name"`
 	Authors     []string `json:"authors,omitempty"`
 	Cover       string   `json:"cover,omitempty"`
@@ -113,13 +115,14 @@ type BooklistResult struct {
 }
 
 type SearchOptions struct {
-	Articles   bool
-	Exact      bool
-	FromYear   int
-	ToYear     int
-	Languages  []Language
-	Extensions []Extension
-	Order      OrderOption
+	ContentType    string // empty for automatic, "book" or "article"
+	DefaultFormats bool   // Extensions came from the saved book preferences
+	Exact          bool
+	FromYear       int
+	ToYear         int
+	Languages      []Language
+	Extensions     []Extension
+	Order          OrderOption
 }
 
 type FullTextSearchOptions struct {
