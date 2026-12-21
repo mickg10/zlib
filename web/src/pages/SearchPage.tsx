@@ -32,6 +32,8 @@ import {
   type Settings,
 } from "../api";
 import {
+  articleSearch,
+  isDOI,
   languageLabel,
   PAGE_SIZES,
   parseCsvList,
@@ -62,9 +64,9 @@ function searchRequest(params: URLSearchParams) {
     exact: String(params.get("exact") === "true"),
     order: params.get("order") || "",
   });
-  for (const key of ["from", "to"]) {
-    const year = params.get(key);
-    if (year) request.set(key, year);
+  for (const key of ["from", "to", "content_type"]) {
+    const value = params.get(key);
+    if (value) request.set(key, value);
   }
   return request.toString();
 }
@@ -86,7 +88,7 @@ export default function SearchPage({ s }: { s: Settings }) {
   useEffect(() => {
     if (yearError) document.getElementById("from-year")?.focus();
   }, [yearError, showFilters]);
-  const [recent, setRecent] = useState<string[]>(() => readRecentSearches());
+  const [recent, setRecent] = useState(readRecentSearches);
 
   // Only the applied URL drives results. Opening the panel does not start a new search.
   const applied = searchParams(sp.toString(), s.options);
@@ -94,9 +96,13 @@ export default function SearchPage({ s }: { s: Settings }) {
   const q = (sp.get("q") || "").trim();
   const page = Math.max(1, Number(sp.get("page") || "1") || 1);
   const [draft, setDraft] = useState<URLSearchParams>();
-  const filters = draft ?? applied;
-  const pending = draft && searchRequest(draft) !== apiParams;
+  const input = draft ?? sp;
+  const filters = draft ? searchParams(draft.toString(), s.options) : applied;
+  const pending = draft && searchRequest(filters) !== apiParams;
   const draftQ = filters.get("q") || "";
+  const doi = isDOI(draftQ);
+  const articles = articleSearch(filters);
+  const catalog = sp.get("content_type");
   const formats = parseCsvList(filters.get("format") || "");
   const languages = parseCsvList(filters.get("language") || "");
   const order = filters.get("order") || "";
@@ -117,13 +123,12 @@ export default function SearchPage({ s }: { s: Settings }) {
 
   useEffect(() => {
     if (q) {
-      setRecent(pushRecentSearch(q));
+      setRecent(pushRecentSearch(q, catalog));
     }
-  }, [q]);
+  }, [q, catalog]);
 
   function goToPage(number: number) {
-    const next = new URLSearchParams(applied);
-    next.set("custom", "1");
+    const next = new URLSearchParams(sp);
     next.set("page", String(number));
     setSp(next);
   }
@@ -145,7 +150,6 @@ export default function SearchPage({ s }: { s: Settings }) {
     else next.delete("q");
     if (expand) next.set("advanced", "1");
     else next.delete("advanced");
-    next.set("custom", "1");
     next.delete("page");
     setDraft(undefined);
     setYearError("");
@@ -156,7 +160,12 @@ export default function SearchPage({ s }: { s: Settings }) {
     patch: Record<string, string | null>,
     submit = !showFilters,
   ) {
-    const next = new URLSearchParams(filters);
+    // Keep inherited filters separate until the reader edits one explicitly.
+    const editFilters = Object.keys(patch).some(
+      (k) => k !== "q" && k !== "content_type",
+    );
+    const next = new URLSearchParams(editFilters ? filters : input);
+    if (editFilters) next.set("custom", "1");
     for (const [k, v] of Object.entries(patch)) {
       if (!v) next.delete(k);
       else next.set(k, v);
@@ -168,7 +177,7 @@ export default function SearchPage({ s }: { s: Settings }) {
 
   function submitQuery(e: FormEvent) {
     e.preventDefault();
-    apply(new URLSearchParams(filters), !draftQ.trim());
+    apply(new URLSearchParams(input), !draftQ.trim());
   }
 
   function resetAllFilters() {
@@ -338,7 +347,7 @@ export default function SearchPage({ s }: { s: Settings }) {
             <h1>
               {q
                 ? t("Search results", "搜索结果")
-                : t("Search books", "搜索图书")}
+                : t("Search books and articles", "搜索图书和文章")}
             </h1>
             {q && data && (
               <div role="status" className="page-sub tabular wrap-anywhere">
@@ -348,8 +357,8 @@ export default function SearchPage({ s }: { s: Settings }) {
                     `当前结果为“${q}” · 更改尚未应用 · `,
                   )}
                 {t(
-                  `Page ${page} of ${data.total_pages || 1} · ${data.books.length} ${data.books.length === 1 ? "book" : "books"}`,
-                  `第 ${page} / ${data.total_pages || 1} 页 · 当前 ${data.books.length} 本`,
+                  `Page ${page} of ${data.total_pages || 1} · ${data.books.length} ${data.books.length === 1 ? "result" : "results"}`,
+                  `第 ${page} / ${data.total_pages || 1} 页 · 当前 ${data.books.length} 条`,
                 )}
               </div>
             )}
@@ -359,6 +368,35 @@ export default function SearchPage({ s }: { s: Settings }) {
       </div>
 
       <form className="filter-toolbar search-filters" onSubmit={submitQuery}>
+        <div
+          className="chip-row"
+          role="group"
+          aria-label={t("Catalog", "搜索范围")}
+        >
+          <button
+            type="button"
+            className="pill-btn"
+            aria-pressed={!articles}
+            onClick={() => updateSearch({ content_type: doi ? "book" : null })}
+          >
+            {t("Books", "图书")}
+          </button>
+          <button
+            type="button"
+            className="pill-btn"
+            aria-pressed={articles}
+            onClick={() =>
+              updateSearch({ content_type: doi ? null : "article" })
+            }
+          >
+            {t("Articles", "文章")}
+          </button>
+          {doi && (
+            <span className="text-xs text-[var(--muted)]">
+              {t("DOI detected", "已识别 DOI")}
+            </span>
+          )}
+        </div>
         <div className="filter-toolbar-row">
           <div className="filter-search-box">
             <Search size={15} aria-hidden="true" />
@@ -369,8 +407,8 @@ export default function SearchPage({ s }: { s: Settings }) {
               value={draftQ}
               onChange={(e) => updateSearch({ q: e.target.value }, false)}
               placeholder={t(
-                "Search title, author, or ISBN…",
-                "搜索书名、作者或 ISBN…",
+                "Search title, author, ISBN, or DOI…",
+                "搜索标题、作者、ISBN 或 DOI…",
               )}
               aria-label={t("Search query", "搜索关键词")}
             />
@@ -682,8 +720,8 @@ export default function SearchPage({ s }: { s: Settings }) {
               <h2>{t("Looking for a specific edition?", "想找特定版本？")}</h2>
               <p className="mt-2 text-sm">
                 {t(
-                  "Search by ISBN, or open Filters to choose a language and publication years.",
-                  "输入 ISBN 搜索，或打开筛选器指定语言和出版年份。",
+                  "Enter an ISBN or DOI, or choose Articles to search by keyword.",
+                  "输入 ISBN 或 DOI，或选择文章以按关键词搜索。",
                 )}
               </p>
             </div>
@@ -705,12 +743,17 @@ export default function SearchPage({ s }: { s: Settings }) {
                 </Button>
               </div>
               <div className="chip-row">
-                {recent.map((term) => (
+                {recent.map(({ query: term, contentType }) => (
                   <button
                     key={term}
                     type="button"
                     className="pill-btn"
-                    onClick={() => updateSearch({ q: term }, true)}
+                    onClick={() =>
+                      updateSearch(
+                        { q: term, content_type: contentType || null },
+                        true,
+                      )
+                    }
                   >
                     <Search size={12} aria-hidden="true" />
                     {term}
@@ -727,7 +770,9 @@ export default function SearchPage({ s }: { s: Settings }) {
       ) : !data?.books.length ? (
         <div className="empty">
           <Illustration name="searching" />
-          <p>{t(`No books found for “${q}”.`, `未找到与“${q}”匹配的图书。`)}</p>
+          <p>
+            {t(`No results found for “${q}”.`, `未找到与“${q}”匹配的结果。`)}
+          </p>
           {(chips.length > 0 || formats.length > 0) && (
             <Button variant="outline" onClick={resetAllFilters}>
               <RotateCcw size={14} aria-hidden="true" />

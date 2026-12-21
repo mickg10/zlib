@@ -411,7 +411,7 @@ func (m searchSelectModel) View() tea.View {
 	}
 	if m.confirmDownload {
 		book := m.books[m.cursor]
-		v.Content = confirmationDialog(v.Content, m.width, m.height, "Download book?", book.Name, bookCommandID(book), "", "Download", m.downloadFocused, false)
+		v.Content = confirmationDialog(v.Content, m.width, m.height, "Download "+strings.ToLower(recordLabel(book))+"?", book.Name, bookCommandID(book), "", "Download", m.downloadFocused, false)
 		v.AltScreen = true
 	}
 	return fullScreenView(m.width, m.height, v.Content)
@@ -421,7 +421,8 @@ func (m searchSelectModel) listView() tea.View {
 	if m.feed == nil && m.feedPage == nil {
 		list := m
 		list.feedTitle = "Search: " + bookCell(m.query)
-		chips := searchFilterChips(m.opts)
+		opts := m.opts.ForQuery(m.query)
+		chips := searchFilterChips(&opts)
 		muted := lipgloss.NewStyle().Foreground(currentTheme.Muted)
 		if m.state == searchStateLoading {
 			body := []string{"  " + m.spinner.View() + muted.Render("Searching…")}
@@ -439,11 +440,11 @@ func (m searchSelectModel) listView() tea.View {
 				searchKey = "Ctrl+F"
 				exitLabel = "back"
 			}
-			body := wrapIndented("No books found for this search.", m.width, "  ", lipgloss.NewStyle().Foreground(currentTheme.Title))
-			hint := "Try another title, author, or ISBN."
+			body := wrapIndented("No results found for this search.", m.width, "  ", lipgloss.NewStyle().Foreground(currentTheme.Title))
+			hint := "Try another title, author, ISBN, or DOI."
 			if len(chips) > 0 {
 				body = append(body, wrapIndented("Filters: "+strings.Join(chips, " · "), m.width, "  ", muted)...)
-				hint = "Try another title, author, or ISBN, or loosen the filters."
+				hint = "Try another title, author, ISBN, or DOI, or loosen the filters."
 			}
 			body = append(body, "")
 			body = append(body, wrapIndented(hint, m.width, "  ", muted)...)
@@ -485,10 +486,22 @@ func interactiveSearch(c *zlib.Client, opts *zlib.SearchOptions, fullTitle bool)
 	return sm, nil
 }
 
-// errorBody wraps a request error to the terminal width instead of cutting
-// off the reason, which usually sits at the end of a network error.
+// Keep an explicit catalog when the shell reconstructs a search after login
+// or a mirror change. Leave automatic DOI routing implicit.
+func searchResumeCommand(query string, opts *zlib.SearchOptions) string {
+	if opts != nil {
+		switch opts.ContentType {
+		case "article":
+			return "/search --articles " + query
+		case "book":
+			return "/search --books " + query
+		}
+	}
+	return "/search " + query
+}
+
 // domainSwitchRequest names the shell command that reopens this list after the
-// domain changes. Search keeps its query but not its filters; a list that no
+// domain changes. Search keeps its catalog and query but not its other filters; a list that no
 // command can recreate returns "" and does not offer the domain key.
 func (m searchSelectModel) domainSwitchRequest() (string, bool) {
 	switch {
@@ -496,7 +509,7 @@ func (m searchSelectModel) domainSwitchRequest() (string, bool) {
 		if m.query == "" {
 			return "", m.switchDomain
 		}
-		return "/search " + m.query, m.switchDomain
+		return searchResumeCommand(m.query, m.opts), m.switchDomain
 	case m.feedTitle == "Favorites":
 		return "/favorites", m.switchDomain
 	case m.feedTitle == "Recommended":

@@ -14,7 +14,6 @@ import {
 } from "lucide-react";
 import {
   isBookFavorited,
-  pushRecentSearch,
   readRecentSearches,
   useAPI,
   useFavoriteIDs,
@@ -174,7 +173,6 @@ export function Discover({ s, profile }: { s: Settings; profile?: Profile }) {
       nav("/search");
       return;
     }
-    pushRecentSearch(clean);
     nav("/search?q=" + encodeURIComponent(clean));
   }
 
@@ -200,7 +198,10 @@ export function Discover({ s, profile }: { s: Settings; profile?: Profile }) {
               autoComplete="off"
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              placeholder={t("Title, author, or ISBN…", "书名、作者或 ISBN…")}
+              placeholder={t(
+                "Title, author, ISBN, or DOI…",
+                "标题、作者、ISBN 或 DOI…",
+              )}
               aria-label={t("Search books", "搜索图书")}
             />
             <Button type="submit">{t("Search", "搜索")}</Button>
@@ -208,8 +209,15 @@ export function Discover({ s, profile }: { s: Settings; profile?: Profile }) {
           {recent.length > 0 && (
             <div className="discovery-links">
               <History aria-hidden="true" size={15} />
-              {recent.map((term) => (
-                <Link key={term} to={"/search?q=" + encodeURIComponent(term)}>
+              {recent.map(({ query: term, contentType }) => (
+                <Link
+                  key={term}
+                  to={
+                    "/search?q=" +
+                    encodeURIComponent(term) +
+                    (contentType ? "&content_type=" + contentType : "")
+                  }
+                >
                   {term}
                 </Link>
               ))}

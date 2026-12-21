@@ -175,6 +175,9 @@ func (b webBook) MarshalJSON() ([]byte, error) {
 	type plain struct {
 		ID          string   `json:"id"`
 		Hash        string   `json:"hash,omitempty"`
+		ContentType string   `json:"content_type,omitempty"`
+		DOI         string   `json:"doi,omitempty"`
+		Identifier  string   `json:"identifier,omitempty"`
 		ISBN        string   `json:"isbn,omitempty"`
 		ISBN10      string   `json:"isbn_10,omitempty"`
 		ISBN13      string   `json:"isbn_13,omitempty"`
@@ -203,6 +206,9 @@ func (b webBook) MarshalJSON() ([]byte, error) {
 	return json.Marshal(plain{
 		ID:          v.ID,
 		Hash:        v.Hash,
+		ContentType: v.ContentType,
+		DOI:         v.DOI,
+		Identifier:  v.Identifier,
 		ISBN:        v.ISBN,
 		ISBN10:      v.ISBN10,
 		ISBN13:      v.ISBN13,
@@ -252,7 +258,13 @@ func (a *webApp) books(w http.ResponseWriter, r *http.Request) {
 		from, e1 := strconv.Atoi(firstNonEmpty(q.Get("from"), "0"))
 		to, e2 := strconv.Atoi(firstNonEmpty(q.Get("to"), "0"))
 		count, e3 := strconv.Atoi(cmp.Or(q.Get("count"), "24"))
-		opts, e := searchOptions(searchFilterValues{FromYear: from, ToYear: to, Languages: strings.Split(q.Get("language"), ","), Extensions: strings.Split(q.Get("format"), ","), Order: q.Get("order"), Exact: q.Get("exact") == "true"})
+		opts, e := searchOptions(searchFilterValues{
+			ContentType: q.Get("content_type"),
+			FromYear:    from, ToYear: to,
+			Languages:  strings.Split(q.Get("language"), ","),
+			Extensions: strings.Split(q.Get("format"), ","),
+			Order:      q.Get("order"), Exact: q.Get("exact") == "true",
+		})
 		if e != nil || e1 != nil || e2 != nil || e3 != nil || count < 1 || count > 50 || strings.TrimSpace(q.Get("q")) == "" || page > 10000 {
 			server.Fail(w, 400, "invalid_input")
 			return

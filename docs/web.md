@@ -296,6 +296,17 @@ the transfer fails, or the reader rejects a file after download.
 
 ### Search and shortcuts
 
+Paste a DOI into any catalog search field to find an article. On **Search**,
+select **Articles** for keyword searches or **Books** to look up a DOI in
+the book catalog. Recent searches remember the catalog. Article searches
+keep your page size and skip saved book filters. You can still apply filters
+to an article search.
+
+Open a result to check the DOI and
+download the file to your device or the server. API clients can use
+`GET /api/v1/books/search?q=oxygen&content_type=article` and pass the returned
+`id` to the same detail and download routes used for books.
+
 On **Search**, open **Filters** to select several formats or languages, set
 publication years, match an exact phrase or change the page size. Choose a
 sort order. While the panel is open, edit several options and choose

@@ -152,7 +152,7 @@ func (l opdsLinks) root(now time.Time) atomFeed {
 func (l opdsLinks) search() opensearchDescription {
 	return opensearchDescription{
 		Xmlns: "http://a9.com/-/spec/opensearch/1.1/", ShortName: "Z-Library",
-		Description: "Search Z-Library books", InputEncoding: "UTF-8", OutputEncoding: "UTF-8",
+		Description: "Search Z-Library books or enter a DOI for an article", InputEncoding: "UTF-8", OutputEncoding: "UTF-8",
 		URLs: []opensearchURL{{Type: opdsAcquisitionType, Template: l.abs("/search?q={searchTerms}")}},
 	}
 }
@@ -192,7 +192,9 @@ func (l opdsLinks) bookEntry(ref, title string, authors []string, b opdsBookFiel
 			e.Authors = append(e.Authors, atomAuthor{Name: a})
 		}
 	}
-	if isbn := firstNonEmpty(b.isbn13, b.isbn10, b.isbn); isbn != "" {
+	if b.doi != "" {
+		e.Identifier = "doi:" + b.doi
+	} else if isbn := firstNonEmpty(b.isbn13, b.isbn10, b.isbn); isbn != "" {
 		e.Identifier = "urn:isbn:" + isbn
 	}
 	if cover := httpURL(b.cover); cover != "" {
@@ -219,7 +221,7 @@ func (l opdsLinks) bookEntry(ref, title string, authors []string, b opdsBookFiel
 // opdsBookFields is what the feeds show of a zlib.Book or a history item.
 type opdsBookFields struct {
 	language, publisher, year, extension, size, rating, cover string
-	isbn, isbn10, isbn13                                      string
+	isbn, isbn10, isbn13, doi                                 string
 }
 
 func bookFields(b zlib.Book) opdsBookFields {
@@ -227,7 +229,7 @@ func bookFields(b zlib.Book) opdsBookFields {
 	if year == "0" {
 		year = ""
 	}
-	return opdsBookFields{b.Language, b.Publisher, year, b.Extension, b.Size, b.Rating, b.Cover, b.ISBN, b.ISBN10, b.ISBN13}
+	return opdsBookFields{b.Language, b.Publisher, year, b.Extension, b.Size, b.Rating, b.Cover, b.ISBN, b.ISBN10, b.ISBN13, b.DOI}
 }
 
 func historyFields(h zlib.DownloadHistoryItem) opdsBookFields {
@@ -235,7 +237,7 @@ func historyFields(h zlib.DownloadHistoryItem) opdsBookFields {
 	if year == "0" {
 		year = ""
 	}
-	return opdsBookFields{year: year, extension: h.Extension, size: h.Size, cover: h.Cover, isbn: h.ISBN, isbn10: h.ISBN10, isbn13: h.ISBN13}
+	return opdsBookFields{year: year, extension: h.Extension, size: h.Size, cover: h.Cover, isbn: h.ISBN, isbn10: h.ISBN10, isbn13: h.ISBN13, doi: h.DOI}
 }
 
 func (b opdsBookFields) summary() string {

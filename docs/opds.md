@@ -12,6 +12,10 @@ The server uses the saved zlib session (`zlib login`) and the same `.env`
 settings as the CLI. Every download it serves counts against that account's daily
 quota, exactly as `zlib download` does.
 
+Enter a DOI in the reader's search field to find an article. Article entries
+include a `doi:` identifier when available and use the same download links as
+book entries. Keyword searches use the book catalog.
+
 ## Start the server
 
 ```sh
@@ -69,7 +73,7 @@ guard. Do not browse untrusted pages with such a browser while the server runs.
 | `/favorites` | Saved books, paged |
 | `/history` | Download history, paged |
 
-Search uses your default search formats (`ZLIB_SEARCH_EXTENSIONS`, see
+Book searches use your default search formats (`ZLIB_SEARCH_EXTENSIONS`, see
 [Configuration](configuration.md)). Each book links to its file at
 `/download/<id>/<hash>.<ext>`; the server fetches it from Z-Library when the
 reader asks and streams it through, without saving a copy. A `HEAD` request to

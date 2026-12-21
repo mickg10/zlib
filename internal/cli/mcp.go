@@ -178,15 +178,16 @@ func loadMCPClient(ctx context.Context) (*zlib.Client, error) {
 type mcpEmptyInput struct{}
 
 type mcpSearchBooksInput struct {
-	Query      string   `json:"query" jsonschema:"Search keywords (title, author, ISBN, or topic)."`
-	Page       int      `json:"page,omitempty" jsonschema:"Page number starting at 1 (default 1)."`
-	Count      int      `json:"count,omitempty" jsonschema:"Results per page, 1 to 50 (default 10)."`
-	Extensions []string `json:"extensions,omitempty" jsonschema:"Filter by file format, e.g. epub, pdf, mobi, azw3, fb2, txt."`
-	Languages  []string `json:"languages,omitempty" jsonschema:"Filter by language name, e.g. english, chinese."`
-	FromYear   int      `json:"from_year,omitempty" jsonschema:"Earliest publication year (4-digit year, 1000-9999)."`
-	ToYear     int      `json:"to_year,omitempty" jsonschema:"Latest publication year (4-digit year, 1000-9999)."`
-	Exact      bool     `json:"exact,omitempty" jsonschema:"Match the search query exactly."`
-	Order      string   `json:"order,omitempty" jsonschema:"Sort order: popular, bestmatch, date, titleA, title, year, filesize, or filesizeA."`
+	ContentType string   `json:"content_type,omitempty" jsonschema:"Choose book or article. By default a DOI searches articles and other queries search books."`
+	Query       string   `json:"query" jsonschema:"Search keywords (title, author, ISBN, or topic)."`
+	Page        int      `json:"page,omitempty" jsonschema:"Page number starting at 1 (default 1)."`
+	Count       int      `json:"count,omitempty" jsonschema:"Results per page, 1 to 50 (default 10)."`
+	Extensions  []string `json:"extensions,omitempty" jsonschema:"Filter by file format, e.g. epub, pdf, mobi, azw3, fb2, txt."`
+	Languages   []string `json:"languages,omitempty" jsonschema:"Filter by language name, e.g. english, chinese."`
+	FromYear    int      `json:"from_year,omitempty" jsonschema:"Earliest publication year (4-digit year, 1000-9999)."`
+	ToYear      int      `json:"to_year,omitempty" jsonschema:"Latest publication year (4-digit year, 1000-9999)."`
+	Exact       bool     `json:"exact,omitempty" jsonschema:"Match the search query exactly."`
+	Order       string   `json:"order,omitempty" jsonschema:"Sort order: popular, bestmatch, date, titleA, title, year, filesize, or filesizeA."`
 }
 
 type mcpBookIDInput struct {
@@ -281,7 +282,7 @@ func newMCPServer(opts mcpServerOptions) *mcp.Server {
 	addMCPTool(server, &mcp.Tool{
 		Name:        "search_books",
 		Title:       "Search Books",
-		Description: "Search Z-Library books by keyword with optional filters for file format, language, year range, exact match, and sort order. Returns books with id in id:hash format.",
+		Description: "Search Z-Library books or articles by keyword or DOI with optional filters for file format, language, year range, exact match, and sort order. Returns books with id in id:hash format.",
 		Annotations: readOnlyAnnotations("Search Books"),
 	}, handleMCPSearchBooks)
 
@@ -589,12 +590,13 @@ func handleMCPSearchBooks(ctx context.Context, _ *mcp.CallToolRequest, in mcpSea
 
 func searchOptsFromMCPInput(in mcpSearchBooksInput) (*zlib.SearchOptions, error) {
 	return searchOptions(searchFilterValues{
-		Extensions: in.Extensions,
-		Languages:  in.Languages,
-		FromYear:   in.FromYear,
-		ToYear:     in.ToYear,
-		Exact:      in.Exact,
-		Order:      in.Order,
+		ContentType: in.ContentType,
+		Extensions:  in.Extensions,
+		Languages:   in.Languages,
+		FromYear:    in.FromYear,
+		ToYear:      in.ToYear,
+		Exact:       in.Exact,
+		Order:       in.Order,
 	})
 }
 

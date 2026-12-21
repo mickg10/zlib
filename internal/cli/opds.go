@@ -339,7 +339,11 @@ func (s *opdsServer) search(w http.ResponseWriter, r *http.Request) {
 	if defaults == nil {
 		defaults = defaultSearchOptions
 	}
-	opts, err := defaults()
+	var opts *zlib.SearchOptions
+	var err error
+	if zlib.ArticleDOI(query) == "" {
+		opts, err = defaults()
+	}
 	if err != nil {
 		s.fail(w, http.StatusBadGateway, err)
 		return

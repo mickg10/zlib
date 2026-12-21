@@ -16,8 +16,8 @@ const defaultSearchPageSize = 50
 
 var searchCmd = &cobra.Command{
 	Use:   "search [query]",
-	Short: "Search books with filters",
-	Long:  "Search books by keyword. Without a query, open the search form.",
+	Short: "Search books and articles with filters",
+	Long:  "Search books by keyword or articles by DOI. Use --articles for article keywords. Without a query, open the search form.",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		jsonOut, _ := cmd.Flags().GetBool("json")
 
@@ -206,12 +206,14 @@ func searchOptsFromFlags(cmd *cobra.Command) (*zlib.SearchOptions, error) {
 	exts, _ := cmd.Flags().GetStringArray("ext")
 	formats, _ := cmd.Flags().GetStringArray("format")
 	exts = append(exts, formats...)
+	inherited := false
 	if !cmd.Flags().Changed("ext") && !cmd.Flags().Changed("format") {
 		defaults, err := defaultSearchOptions()
 		if err != nil {
 			return nil, err
 		}
 		if defaults != nil {
+			inherited = true
 			for _, ext := range defaults.Extensions {
 				exts = append(exts, ext.String())
 			}
@@ -220,19 +222,35 @@ func searchOptsFromFlags(cmd *cobra.Command) (*zlib.SearchOptions, error) {
 	from, _ := cmd.Flags().GetInt("from-year")
 	to, _ := cmd.Flags().GetInt("to-year")
 	langs, _ := cmd.Flags().GetStringArray("language")
+	articles, _ := cmd.Flags().GetBool("articles")
+	books, _ := cmd.Flags().GetBool("books")
+	contentType := ""
+	if articles {
+		contentType = "article"
+	} else if books {
+		contentType = "book"
+	}
 	exact, _ := cmd.Flags().GetBool("exact")
 	orderRaw, _ := cmd.Flags().GetString("order")
-	return searchOptions(searchFilterValues{
-		Extensions: exts,
-		Languages:  langs,
-		FromYear:   from,
-		ToYear:     to,
-		Exact:      exact,
-		Order:      orderRaw,
+	opts, err := searchOptions(searchFilterValues{
+		ContentType: contentType,
+		Extensions:  exts,
+		Languages:   langs,
+		FromYear:    from,
+		ToYear:      to,
+		Exact:       exact,
+		Order:       orderRaw,
 	})
+	if opts != nil {
+		opts.DefaultFormats = inherited
+	}
+	return opts, err
 }
 
 func init() {
+	searchCmd.Flags().Bool("articles", false, "Search articles by keyword (automatic for a DOI)")
+	searchCmd.Flags().Bool("books", false, "Search books even when the query looks like a DOI")
+	searchCmd.MarkFlagsMutuallyExclusive("articles", "books")
 	searchCmd.Flags().IntP("page", "p", 1, "Page number")
 	searchCmd.Flags().IntP("count", "n", defaultSearchPageSize, "Results per page")
 	addDestDirFlag(searchCmd)

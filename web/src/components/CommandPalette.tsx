@@ -18,7 +18,7 @@ import {
   Terminal,
 } from "lucide-react";
 import {
-  pushRecentSearch,
+  type RecentSearch,
   readRecentSearches,
   ui,
   useT,
@@ -51,7 +51,7 @@ export function CommandPalette({
   const [raw, setRaw] = useState("");
   const [active, setActive] = useState(0);
   const [format, setFormat] = useState("");
-  const [recent, setRecent] = useState<string[]>([]);
+  const [recent, setRecent] = useState<RecentSearch[]>([]);
 
   useEffect(() => {
     if (open) {
@@ -66,16 +66,16 @@ export function CommandPalette({
     ui.setState({ paletteOpen: false });
   }
 
-  function goSearch(q: string, fmt = format) {
+  function goSearch(q: string, fmt = format, contentType?: string) {
     const clean = q.trim();
     if (!clean) {
       close();
       nav("/search");
       return;
     }
-    pushRecentSearch(clean);
-    const params = fmt ? searchParams("", defaults) : new URLSearchParams();
-    params.set("q", clean);
+    const raw = new URLSearchParams({ q: clean });
+    if (contentType) raw.set("content_type", contentType);
+    const params = fmt ? searchParams(raw.toString(), defaults) : raw;
     if (fmt) params.set("format", fmt);
     close();
     nav("/search?" + params.toString());
@@ -246,7 +246,10 @@ export function CommandPalette({
               `Format: ${format.toUpperCase()}`,
               `格式：${format.toUpperCase()}`,
             )
-          : t("Search title, author, or ISBN", "按书名、作者或 ISBN 搜索"),
+          : t(
+              "Search title, author, ISBN, or DOI",
+              "按标题、作者、ISBN 或 DOI 搜索",
+            ),
         hint: "Enter",
         icon: Search,
         run: () => goSearch(q, format),
@@ -259,13 +262,15 @@ export function CommandPalette({
       );
       return [searchItem, ...matchedCmds.slice(0, 4)];
     }
-    const recentItems: PaletteItem[] = recent.map((term) => ({
-      id: "recent-" + term,
-      label: term,
-      description: t("Recent search", "最近搜索"),
-      icon: History,
-      run: () => goSearch(term, format),
-    }));
+    const recentItems: PaletteItem[] = recent.map(
+      ({ query: term, contentType }) => ({
+        id: "recent-" + term,
+        label: term,
+        description: t("Recent search", "最近搜索"),
+        icon: History,
+        run: () => goSearch(term, format, contentType),
+      }),
+    );
     return [...recentItems, ...commands];
   }, [raw, format, recent, commands, defaults, t, connected]);
 
@@ -355,8 +360,8 @@ export function CommandPalette({
                 !connected
                   ? t("Find a command…", "查找命令…")
                   : t(
-                      "Search title, author, ISBN, or type / for commands…",
-                      "搜索书名、作者、ISBN，或输入 / 查看命令…",
+                      "Search title, author, ISBN, DOI, or type / for commands…",
+                      "搜索标题、作者、ISBN、DOI，或输入 / 查看命令…",
                     )
               }
               aria-label={t("Search or command input", "搜索或命令输入")}
